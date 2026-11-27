@@ -20,11 +20,13 @@
  *                  anche la programmazione da Cinebot (es. "lettura+email+cinema"); aggiungi "+c1" per leggere
  *                  i riepiloghi C1 dalla cartella Drive e dagli allegati email (es. "lettura+email+cinema+c1")
  *   C1_CARTELLA    (facoltativo) id della cartella Drive con i C1; se manca si usa quella della sala
- *                  aggiungi "+primanota" per leggere la contabilità (file .xlsx nella cartella PRIMA NOTA)
- *   PRIMA_NOTA_FILE (facoltativo) id del file .xlsx della prima nota. Di solito non serve: lo script legge da solo il registro
- *                  di chi tiene i conti (fogli «Prima nota 26», «Prima nota 2025»…) e, se nella cartella c'è anche il file
- *                  «ordinato» (foglio «Prima nota» + «Piano dei conti»), ne usa le righe sistemate a mano; le righe nuove le
- *                  classifica da solo (settore dal codice, categoria dalla descrizione, evento dal C1).
+ *                  aggiungi "+primanota" per leggere la contabilità (SalaTommasoMoro.xlsx nella cartella «prima nota»)
+ *   PRIMA_NOTA_FILE (facoltativo) id del file .xlsx della prima nota. Di solito non serve: lo script legge SalaTommasoMoro.xlsx
+ *                  (il registro di chi tiene i conti, fogli «Prima nota 26», «Prima nota 2025»…) nella cartella «prima nota»;
+ *                  se quel file non si apre, cerca il registro più recente nella cartella (PRIMA_NOTA_CARTELLA per cambiarla).
+ *                  Ogni riga la classifica da sola: settore dal codice, categoria dalla descrizione, evento dal C1.
+ *   PRIMA_NOTA_ORDINATA (facoltativo) id di un file «ordinato» (foglio «Prima nota» + «Piano dei conti») da cui
+ *                  prendere settore, categoria ed evento sistemati a mano. Senza, non si usa.
  *                  aggiungi "+sas" per copiare nell'app le email di ACEC Triveneta (conferme di programmazione e
  *                  risposte alle richieste di film); va messo nell'account che riceve le email del SAS
  *                  aggiungi "+foglietto" per mandare ogni giovedì mattina al parroco l'email con il programma della
@@ -53,7 +55,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-11-04.6"; // compare nel log: serve a capire se il codice incollato è l'ultimo
+const VERSIONE_SCRIPT = "2026-11-27.1"; // compare nel log: serve a capire se il codice incollato è l'ultimo
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;
@@ -120,7 +122,7 @@ function leggiImpostazioni() {
     calendarioApp: p.CALENDARIO_APP || "",
     c1Cartella: p.C1_CARTELLA || C1_CARTELLA_SALA,
     primaNotaCartella: p.PRIMA_NOTA_CARTELLA || PRIMA_NOTA_CARTELLA,
-    primaNotaFile: p.PRIMA_NOTA_FILE || "",
+    primaNotaFile: p.PRIMA_NOTA_FILE || PRIMA_NOTA_FILE,
   };
 }
 
@@ -801,14 +803,14 @@ function provaC1() {
 
 /* ---------------- Prima nota (file Excel .xlsx su Drive) ---------------- */
 
-const PRIMA_NOTA_CARTELLA = "14D2sZWpTAGwkIJi27V22NpWvVDkUkTF-"; // cartella "PRIMA NOTA" su Drive della sala
-const PRIMA_NOTA_ORDINATA = "1ujeA7vmJt6kFyzF04oVOCgHKAGSDPOIX"; // Contabilita_STM_2026.xlsx: le righe sistemate a mano (proprietà PRIMA_NOTA_ORDINATA per cambiarlo)
+const PRIMA_NOTA_FILE = "1FhwKxeZpTFJP3prXtaejCP_niT8i6JdB"; // SalaTommasoMoro.xlsx: il registro dei conti, unica fonte dei dati economici
+const PRIMA_NOTA_CARTELLA = "1KSzWGLti_4rA8h97tTTjOQ8pn8KHcG0s"; // cartella "prima nota" su Drive della sala (se il file sopra non si apre)
 
 // legge la prima nota solo quando il file è cambiato (o sempre, con forza = true)
 function leggiPrimaNota(cfg, forza) {
   const props = PropertiesService.getScriptProperties();
   const f = filePrimaNota(cfg);
-  if (!f.fonte) { Logger.log("Prima nota: nessun file .xlsx nella cartella"); return; }
+  if (!f.fonte) throw new Error("Prima nota: non trovo SalaTommasoMoro.xlsx né un altro registro .xlsx nella cartella «prima nota»");
   const chiave = [f.fonte, f.arricchimento].filter(Boolean).map((x) => x.getId() + "_" + x.getLastUpdated().getTime()).join("|");
   if (!forza && props.getProperty("PN_ULTIMO") === chiave) return;
   const righe = primaNotaDaXlsx(f.fonte.getBlob(), f.arricchimento ? f.arricchimento.getBlob() : null);
@@ -822,18 +824,13 @@ function leggiPrimaNota(cfg, forza) {
     + (regole ? ", " + regole + " classificati in automatico" : "") + " → " + JSON.stringify(esito));
 }
 
-// i file nella cartella della prima nota:
-//  - fonte: il registro di chi tiene i conti, con i fogli «Prima nota 26», «Prima nota 2025»… (il più recente);
-//    se non c'è, il file «ordinato» con il foglio «Prima nota» e il «Piano dei conti» (com'era prima)
-//  - arricchimento: il file «ordinato», se c'è: per le righe che contiene dà settore, categoria, evento e controparte sistemati a mano
-// PRIMA_NOTA_FILE (facoltativo) indica il file fonte; se indica il file ordinato, si preferisce comunque il registro.
+// il file da leggere: SalaTommasoMoro.xlsx (PRIMA_NOTA_FILE); se non si apre o è nel cestino, il registro più recente
+// nella cartella «prima nota» (fogli «Prima nota 26», «Prima nota 2025»…), altrimenti un file «ordinato» com'era prima.
+// Le correzioni di un file «ordinato» si usano solo se lo indica la proprietà PRIMA_NOTA_ORDINATA.
 function filePrimaNota(cfg) {
-  const xlsx = [];
-  const it = DriveApp.getFolderById(cfg.primaNotaCartella).getFiles();
-  while (it.hasNext()) { const f = it.next(); if (/\.xlsx$/i.test(f.getName())) xlsx.push(f); }
-  xlsx.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
-  // che tipo di file è (registro, ordinato o altro): si guarda solo quando il file cambia
   const props = PropertiesService.getScriptProperties(), memo = JSON.parse(props.getProperty("PN_TIPI") || "{}"), nuovo = {};
+  const apri = (id) => { try { const f = DriveApp.getFileById(id); return f.isTrashed() ? null : f; } catch (e) { return null; } };
+  // che tipo di file è (registro, ordinato o altro): si guarda solo quando il file cambia
   const tipo = (f) => {
     const m = memo[f.getId()], t = f.getLastUpdated().getTime();
     if (m && m.t === t) return (nuovo[f.getId()] = m).tipo;
@@ -842,19 +839,31 @@ function filePrimaNota(cfg) {
     nuovo[f.getId()] = { t: t, tipo: x };
     return x;
   };
-  const tipi = {};
-  xlsx.forEach((f) => (tipi[f.getId()] = tipo(f)));
+  // prima il file indicato nelle proprietà, poi SalaTommasoMoro.xlsx (se la proprietà è rimasta a un file vecchio)
+  let fonte = null;
+  [...new Set([cfg.primaNotaFile, PRIMA_NOTA_FILE].filter(Boolean))].some((id) => {
+    const f = apri(id);
+    if (!f) { Logger.log("Prima nota: il file " + id + " non si apre o è nel cestino"); return false; }
+    if (tipo(f) !== "registro") { Logger.log("Prima nota: in «" + f.getName() + "» non trovo i fogli «Prima nota 26», «Prima nota 2025»…"); return false; }
+    return (fonte = f);
+  });
+  if (!fonte) {
+    const xlsx = [];
+    [...new Set([cfg.primaNotaCartella, PRIMA_NOTA_CARTELLA].filter(Boolean))].forEach((id) => {
+      try {
+        const it = DriveApp.getFolderById(id).getFiles();
+        while (it.hasNext()) { const f = it.next(); if (/\.xlsx$/i.test(f.getName()) && !f.isTrashed()) xlsx.push(f); }
+      } catch (e) { Logger.log("Prima nota: la cartella " + id + " non si apre (" + e.message + ")"); }
+    });
+    xlsx.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
+    fonte = xlsx.find((f) => tipo(f) === "registro") || xlsx.find((f) => tipo(f) === "ordinato") || null;
+  }
   props.setProperty("PN_TIPI", JSON.stringify(nuovo));
-  let fonte = cfg.primaNotaFile ? DriveApp.getFileById(cfg.primaNotaFile) : null;
-  if (fonte && !(fonte.getId() in tipi)) { try { tipi[fonte.getId()] = tipoPrimaNota(fogliXlsx(fonte.getBlob())); } catch (e) { tipi[fonte.getId()] = ""; } }
-  if (!fonte || tipi[fonte.getId()] !== "registro") fonte = xlsx.find((f) => tipi[f.getId()] === "registro") || fonte || xlsx.find((f) => tipi[f.getId()] === "ordinato") || null;
-  // il file ordinato: quello indicato (di solito Contabilita_STM_2026.xlsx), altrimenti quello trovato nella cartella
   let arricchimento = null;
-  if (fonte && tipi[fonte.getId()] === "registro") {
-    const id = PropertiesService.getScriptProperties().getProperty("PRIMA_NOTA_ORDINATA") || PRIMA_NOTA_ORDINATA;
-    try { arricchimento = DriveApp.getFileById(id); } catch (e) { Logger.log("Prima nota: il file ordinato " + id + " non si apre (" + e.message + "): cerco nella cartella"); }
-    if (!arricchimento) arricchimento = xlsx.find((f) => tipi[f.getId()] === "ordinato") || null;
-    if (!arricchimento) Logger.log("Prima nota: ATTENZIONE, nessun file ordinato: tutte le righe vengono classificate in automatico");
+  const idOrd = props.getProperty("PRIMA_NOTA_ORDINATA");
+  if (fonte && idOrd && tipo(fonte) === "registro") {
+    arricchimento = apri(idOrd);
+    if (!arricchimento) Logger.log("Prima nota: il file ordinato " + idOrd + " (PRIMA_NOTA_ORDINATA) non si apre o è nel cestino: lo ignoro");
   }
   return { fonte: fonte, arricchimento: arricchimento };
 }
@@ -1072,8 +1081,9 @@ function primaNotaRegistro(fogli, ordinati) {
       if (/^\s*c1\b/i.test(x.descr)) evento = titoloC1(x.descr);
       else { const ev = testo.match(/\bev\.?\s*(\d{2,4})\b/i); if (ev && eventi[+ev[1]]) evento = eventi[+ev[1]]; }
       if (!evento && cc === "U01") {
-        const m = testo.match(/(?:noleggio\s+(?:copia\s+|docufilm\s+|film\s+)*|\bfilm\s+)([^\d\n]{3,60})/i);
-        if (m) evento = titoloPn(m[1].replace(/\b(tenitura|proiezione|del|dal)\b.*$/i, ""));
+        const m = testo.match(/noleggio\s+(?:copia\s+|docufilm\s+|film\s+)*([^\d\n]{3,60})/i) || x.note.match(/\bfilm:?\s+([^\d\n]{3,60})/i) || x.note.match(/^\s*([^()\d\n]{3,60}?)\s*\(\d{4}\)/);
+        if (m) evento = titoloPn(m[1].replace(/\b(tenitura|proiezione|ricalcolo|del|dal)\b.*$/i, "").replace(/^(?:(?:srl|s\.r\.l\.?|spa|distr\.?|distribuzione)\s+)+/i, "")
+          .replace(/\s*-\s*(?:minimo garantito|programmazione).*$/i, "").replace(/\s+(?:prog\.?|errat\w* condizioni|incassi bordero)\s*$/i, "").replace(/\s*-\s*$/, ""));
       }
       out.push({
         n: 0, data: x.data, anno: x.anno || +x.data.slice(0, 4), cod_settore: x.cod, settore: settori[x.cod] || (x.cod != null ? "Settore " + x.cod : "Senza settore"),

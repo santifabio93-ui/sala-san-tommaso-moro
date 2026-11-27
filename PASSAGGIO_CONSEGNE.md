@@ -42,7 +42,7 @@ Per ognuno, la persona che subentra deve essere aggiunta **prima** che serva:
 | ogni mese | aprire **Stato**: tutte le letture dello script devono essere recenti e gli script SQL eseguiti | *Stato* |
 | ogni settimana | il progetto Supabase gratuito si mette in pausa dopo 7 giorni senza uso: c'è un'azione di GitHub che lo tiene sveglio; se si ferma, in Supabase basta «Restore» | GitHub → *Actions* |
 | se un link gira troppo | **rinnovare** il link (pulizie, social) o il link personale del volontario | pagina del riquadro relativo |
-| a inizio anno | controllare tariffe, convenzione del Comune e la cartella della prima nota del nuovo anno | *Economia*, *Comune* |
+| a inizio anno | controllare tariffe, convenzione del Comune e che in «SalaTommasoMoro.xlsx» (cartella «prima nota») ci sia il foglio «Prima nota» del nuovo anno (es. «Prima nota 27») | *Economia*, *Comune* |
 
 ## 4. Rimettere in piedi le cose
 
