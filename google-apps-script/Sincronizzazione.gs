@@ -55,7 +55,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-11-27.1"; // compare nel log: serve a capire se il codice incollato è l'ultimo
+const VERSIONE_SCRIPT = "2026-11-29.1"; // compare nel log: serve a capire se il codice incollato è l'ultimo
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;
@@ -810,7 +810,14 @@ const PRIMA_NOTA_CARTELLA = "1KSzWGLti_4rA8h97tTTjOQ8pn8KHcG0s"; // cartella "pr
 function leggiPrimaNota(cfg, forza) {
   const props = PropertiesService.getScriptProperties();
   const f = filePrimaNota(cfg);
-  if (!f.fonte) throw new Error("Prima nota: non trovo SalaTommasoMoro.xlsx né un altro registro .xlsx nella cartella «prima nota»");
+  if (!f.fonte) {
+    // il file può essere stato appena cancellato e non ancora ricaricato: si aspetta in silenzio per 3 giorni
+    const ultima = +props.getProperty("PN_LETTA") || 0;
+    const msg = "Prima nota: non trovo SalaTommasoMoro.xlsx né un altro registro .xlsx nella cartella «prima nota»";
+    if (ultima && Date.now() - ultima < 3 * 864e5) { Logger.log(msg + " (forse lo stanno ricaricando: riprovo più tardi)"); return; }
+    throw new Error(msg);
+  }
+  props.setProperty("PN_LETTA", String(Date.now()));
   const chiave = [f.fonte, f.arricchimento].filter(Boolean).map((x) => x.getId() + "_" + x.getLastUpdated().getTime()).join("|");
   if (!forza && props.getProperty("PN_ULTIMO") === chiave) return;
   const righe = primaNotaDaXlsx(f.fonte.getBlob(), f.arricchimento ? f.arricchimento.getBlob() : null);
@@ -824,8 +831,10 @@ function leggiPrimaNota(cfg, forza) {
     + (regole ? ", " + regole + " classificati in automatico" : "") + " → " + JSON.stringify(esito));
 }
 
-// il file da leggere: SalaTommasoMoro.xlsx (PRIMA_NOTA_FILE); se non si apre o è nel cestino, il registro più recente
-// nella cartella «prima nota» (fogli «Prima nota 26», «Prima nota 2025»…), altrimenti un file «ordinato» com'era prima.
+// il file da leggere: SalaTommasoMoro.xlsx (PRIMA_NOTA_FILE). Chi tiene i conti lo scarica, lo cancella e ricarica quello
+// aggiornato: il file nuovo ha un altro id. Allora si cerca il registro più recente (fogli «Prima nota 26», «Prima nota 2025»…)
+// nella cartella «prima nota» e, se lì non c'è, in tutto Drive per nome («SalaTommasoMoro…xlsx»); quello trovato si ricorda
+// (PN_FILE_TROVATO) per le volte dopo. Altrimenti un file «ordinato» com'era prima.
 // Le correzioni di un file «ordinato» si usano solo se lo indica la proprietà PRIMA_NOTA_ORDINATA.
 function filePrimaNota(cfg) {
   const props = PropertiesService.getScriptProperties(), memo = JSON.parse(props.getProperty("PN_TIPI") || "{}"), nuovo = {};
@@ -840,13 +849,30 @@ function filePrimaNota(cfg) {
     return x;
   };
   // prima il file indicato nelle proprietà, poi SalaTommasoMoro.xlsx (se la proprietà è rimasta a un file vecchio)
+  // e poi l'ultimo trovato; se uno di questi è il più recente della cartella, si usa senza altre ricerche
   let fonte = null;
-  [...new Set([cfg.primaNotaFile, PRIMA_NOTA_FILE].filter(Boolean))].some((id) => {
-    const f = apri(id);
-    if (!f) { Logger.log("Prima nota: il file " + id + " non si apre o è nel cestino"); return false; }
+  const trovato = props.getProperty("PN_FILE_TROVATO");
+  const candidati = [...new Set([cfg.primaNotaFile, PRIMA_NOTA_FILE, trovato].filter(Boolean))].map((id) => ({ id: id, f: apri(id) }));
+  const ricaricati = candidati.filter((c) => !c.f).map((c) => c.id);
+  // un file nuovo nella cartella (ricaricato) vince su quello indicato, se è più recente
+  const piuRecente = (() => {
+    let m = null;
+    [...new Set([cfg.primaNotaCartella, PRIMA_NOTA_CARTELLA].filter(Boolean))].forEach((id) => {
+      try {
+        const it = DriveApp.getFolderById(id).getFiles();
+        while (it.hasNext()) { const f = it.next(); if (/\.xlsx$/i.test(f.getName()) && !f.isTrashed() && (!m || f.getLastUpdated() > m.getLastUpdated())) m = f; }
+      } catch (e) { /* la cartella si guarda di nuovo più sotto */ }
+    });
+    return m;
+  })();
+  if (piuRecente && !candidati.some((c) => c.f && c.f.getId() === piuRecente.getId()) && candidati.every((c) => !c.f || c.f.getLastUpdated() < piuRecente.getLastUpdated()) && tipo(piuRecente) === "registro") fonte = piuRecente;
+  if (!fonte) candidati.some((c) => {
+    const f = c.f;
+    if (!f) return false;
     if (tipo(f) !== "registro") { Logger.log("Prima nota: in «" + f.getName() + "» non trovo i fogli «Prima nota 26», «Prima nota 2025»…"); return false; }
     return (fonte = f);
   });
+  if (!fonte && ricaricati.length) Logger.log("Prima nota: il file " + ricaricati.join(", ") + " non c'è più o è nel cestino (forse è stato ricaricato): cerco quello nuovo");
   if (!fonte) {
     const xlsx = [];
     [...new Set([cfg.primaNotaCartella, PRIMA_NOTA_CARTELLA].filter(Boolean))].forEach((id) => {
@@ -855,9 +881,18 @@ function filePrimaNota(cfg) {
         while (it.hasNext()) { const f = it.next(); if (/\.xlsx$/i.test(f.getName()) && !f.isTrashed()) xlsx.push(f); }
       } catch (e) { Logger.log("Prima nota: la cartella " + id + " non si apre (" + e.message + ")"); }
     });
+    // fuori dalla cartella: per nome in tutto Drive (se è stato ricaricato altrove)
+    if (!xlsx.some((f) => tipo(f) === "registro")) {
+      try {
+        const it = DriveApp.searchFiles('title contains "SalaTommasoMoro" and trashed = false');
+        while (it.hasNext()) { const f = it.next(); if (/\.xlsx$/i.test(f.getName())) xlsx.push(f); }
+      } catch (e) { Logger.log("Prima nota: ricerca in Drive non riuscita (" + e.message + ")"); }
+    }
     xlsx.sort((a, b) => b.getLastUpdated() - a.getLastUpdated());
     fonte = xlsx.find((f) => tipo(f) === "registro") || xlsx.find((f) => tipo(f) === "ordinato") || null;
+    if (fonte) Logger.log("Prima nota: uso «" + fonte.getName() + "» (" + fonte.getId() + ")");
   }
+  if (fonte) props.setProperty("PN_FILE_TROVATO", fonte.getId());
   props.setProperty("PN_TIPI", JSON.stringify(nuovo));
   let arricchimento = null;
   const idOrd = props.getProperty("PRIMA_NOTA_ORDINATA");

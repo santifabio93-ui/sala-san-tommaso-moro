@@ -1,15 +1,15 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.99";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.99";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.99";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.100";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.100";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.100";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.99";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.99";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.99";
-import { schedaEvento } from "./evento.js?v=2026-11-01.99";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.100";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.100";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.100";
+import { schedaEvento } from "./evento.js?v=2026-11-01.100";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.99";
+const VERSIONE = "2026-11-01.100";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1701,7 +1701,7 @@ function renderBilancio() {
   // i dati economici vengono da SalaTommasoMoro.xlsx: se il nome è un altro, lo script Google è una versione vecchia
   const pnAltro = S.sync.primaNotaFile && !/salatommasomoro/i.test(String(S.sync.primaNotaFile).replace(/\s/g, ""));
   $("#pn-hint").textContent = S.sync.primaNota ? `Dalla prima nota «${S.sync.primaNotaFile || ""}», letta ${ago(S.sync.primaNota)}. I dati si cambiano nel file Excel: l'app si aggiorna da sola.`
-    + (pnAltro ? " ATTENZIONE: i dati economici ora si prendono da «SalaTommasoMoro.xlsx» nella cartella «prima nota»: ricopia lo script Google (versione 2026-11-27.1)." : "") : "";
+    + (pnAltro ? " ATTENZIONE: i dati economici ora si prendono da «SalaTommasoMoro.xlsx» nella cartella «prima nota»: ricopia lo script Google (versione 2026-11-29.1)." : "") : "";
   const el = $("#pn-body");
   const Y = String(S.pnYear);
   const all = S.primaNota.filter((r) => r.data.startsWith(Y));

@@ -400,8 +400,10 @@ Esegui `supabase/007_prima_nota.sql` nel SQL Editor (si può rieseguire). Con `+
 dello script Google lo script legge **SalaTommasoMoro.xlsx**, nella cartella Drive «prima nota» della sala: è l'unica fonte
 dei dati economici. È il **registro di chi tiene i conti** (fogli «Prima nota 26», «Prima nota 2025»…: anno rif., codice,
 data, descrizione, nr fatt., entrate, uscite, data/evento, codice evento); lo rilegge solo quando cambia, e per provarlo
-subito basta eseguire `provaPrimaNota`. Se il file non si apre o finisce nel cestino, lo script usa il registro più recente
-della cartella (proprietà `PRIMA_NOTA_FILE` e `PRIMA_NOTA_CARTELLA` per indicarne altri). Ogni riga la classifica da solo:
+subito basta eseguire `provaPrimaNota`. Chi tiene i conti può anche scaricarlo, cancellarlo e ricaricare quello aggiornato:
+lo script usa il registro più recente della cartella (o, se è stato caricato altrove, quello che si chiama «SalaTommasoMoro…»
+in Drive) e se lo ricorda; se per qualche ora il file non c'è, aspetta senza dare errore fino a 3 giorni (proprietà
+`PRIMA_NOTA_FILE` e `PRIMA_NOTA_CARTELLA` per indicare altro). Ogni riga la classifica da solo:
 settore dal codice, categoria dalla descrizione (C1 = biglietti, SIAE, Stripe/Cinebot = commissioni, noleggio film, Enel =
 energia, donazioni…), evento dal C1, dal codice evento o dal titolo del film; i rimborsi tra le entrate diventano note di
 credito. I fogli dei settori («3 Donazioni», «103 TEATRO»…) e il riepilogo «AA25-26» non si leggono: un movimento conta
