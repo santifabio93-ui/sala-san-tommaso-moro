@@ -5,10 +5,10 @@
 
 -- ---------- prenotazioni: collegamento al calendario ----------
 alter table public.bookings
-  add column gcal_id text unique,
-  add column giornata_intera boolean not null default false,
-  add column origine text not null default 'app' check (origine in ('app', 'calendario', 'email')),
-  add column sync_at timestamptz;
+  add column if not exists gcal_id text unique,
+  add column if not exists giornata_intera boolean not null default false,
+  add column if not exists origine text not null default 'app' check (origine in ('app', 'calendario', 'email')),
+  add column if not exists sync_at timestamptz;
 
 -- ogni modifica fatta dall'app segna "aggiornato"; le modifiche della sincronizzazione no
 create or replace function public.bookings_touch() returns trigger
@@ -19,11 +19,12 @@ begin
   end if;
   return new;
 end $$;
+drop trigger if exists bookings_touch on public.bookings;
 create trigger bookings_touch before update on public.bookings
   for each row execute function public.bookings_touch();
 
 -- prenotazioni cancellate nell'app che vanno tolte anche dal calendario
-create table public.calendar_deletions (
+create table if not exists public.calendar_deletions (
   gcal_id text primary key,
   creato timestamptz not null default now()
 );
@@ -38,6 +39,7 @@ begin
   end if;
   return old;
 end $$;
+drop trigger if exists bookings_track_delete on public.bookings;
 create trigger bookings_track_delete after delete on public.bookings
   for each row execute function public.bookings_track_delete();
 
@@ -51,7 +53,7 @@ revoke all on public.eventi from anon;
 grant select on public.eventi to authenticated;
 
 -- ---------- richieste arrivate per email ----------
-create table public.richieste (
+create table if not exists public.richieste (
   id uuid primary key default gen_random_uuid(),
   account text not null,
   thread_id text not null,
@@ -68,18 +70,25 @@ create table public.richieste (
   unique (account, thread_id)
 );
 alter table public.richieste enable row level security;
+drop policy if exists "richieste: staff" on public.richieste;
 create policy "richieste: staff" on public.richieste
   for all using (public.my_role() in ('admin', 'coordinatore'))
   with check (public.my_role() in ('admin', 'coordinatore'));
-alter publication supabase_realtime add table public.richieste;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'richieste') then
+    alter publication supabase_realtime add table public.richieste;
+  end if;
+exception when undefined_object then null;
+end $$;
 
 -- ---------- email pre-approvate ----------
-create table public.inviti (
+create table if not exists public.inviti (
   email text primary key check (email = lower(trim(email)) and email like '%@%'),
   ruolo text not null default 'volontario' check (ruolo in ('admin', 'coordinatore', 'volontario')),
   creato timestamptz not null default now()
 );
 alter table public.inviti enable row level security;
+drop policy if exists "inviti: admin" on public.inviti;
 create policy "inviti: admin" on public.inviti
   for all using (public.my_role() = 'admin') with check (public.my_role() = 'admin');
 
@@ -106,11 +115,11 @@ end $$;
 
 -- ---------- stato della sincronizzazione (visibile allo staff) ----------
 alter table public.settings
-  add column sync_calendario timestamptz,
-  add column sync_email timestamptz;
+  add column if not exists sync_calendario timestamptz,
+  add column if not exists sync_email timestamptz;
 
 -- ---------- codice segreto per lo script Google ----------
-create table public.sync_tokens (
+create table if not exists public.sync_tokens (
   token text primary key default encode(gen_random_bytes(24), 'hex'),
   creato timestamptz not null default now()
 );

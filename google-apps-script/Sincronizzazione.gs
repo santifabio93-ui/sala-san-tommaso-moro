@@ -55,7 +55,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-11-29.1"; // compare nel log: serve a capire se il codice incollato è l'ultimo
+const VERSIONE_SCRIPT = "2026-12-01.1"; // compare nel log: serve a capire se il codice incollato è l'ultimo
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;
@@ -1047,6 +1047,66 @@ function categoriaPn(testo, entrata, settore) {
   return "U99";
 }
 const titoloPn = (s) => String(s || "").replace(/\s+/g, " ").trim();
+// lo stesso evento scritto in modi diversi («THE SQUARE» nella fattura, «The Squere» nel C1, «SANTIAGO» e «Santiago Un
+// Cammino per…»): si uniscono i nomi simili usati a non più di 90 giorni di distanza, così costi e incassi stanno insieme.
+// Il nome che resta è quello usato più volte (a parità, quello del C1, poi il più lungo).
+function unificaEventi(righe) {
+  const norm = (t) => String(t).toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+  const lev = (a, b) => {
+    if (Math.abs(a.length - b.length) > 2) return 99;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i];
+      for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  };
+  const comune = (a, b) => { // la parte comune più lunga
+    let best = 0;
+    for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) { let k = 0; while (a[i + k] && a[i + k] === b[j + k]) k++; if (k > best) best = k; }
+    return best;
+  };
+  const simili = (a, b) => {
+    if (a === b) return true;
+    const corto = a.length < b.length ? a : b, lungo = corto === a ? b : a;
+    if (corto.length >= 4 && lungo.indexOf(corto) === 0) return true;
+    if (corto.length >= 6 && lungo.indexOf(corto) !== -1) return true;
+    if (corto.length >= 7 && lev(a, b) <= Math.min(2, Math.floor(corto.length / 6))) return true;
+    const c = comune(a, b);
+    return c >= 10 && c >= 0.6 * corto.length;
+  };
+  const gruppi = {};
+  righe.forEach((r) => {
+    if (!r.evento) return;
+    const k = norm(r.evento);
+    if (k.length < 3) return;
+    const g = (gruppi[k] = gruppi[k] || { k: k, dal: r.data, al: r.data, nomi: {} });
+    if (r.data < g.dal) g.dal = r.data;
+    if (r.data > g.al) g.al = r.data;
+    const n = (g.nomi[r.evento] = g.nomi[r.evento] || { volte: 0, c1: false });
+    n.volte++;
+    if (r.cod_cat === "E01") n.c1 = true;
+  });
+  const lista = Object.keys(gruppi).map((k) => gruppi[k]), capo = {};
+  const trova = (k) => (capo[k] && capo[k] !== k ? (capo[k] = trova(capo[k])) : k);
+  const giorni = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
+  const distanza = (x, y) => (x.al < y.dal ? giorni(x.al, y.dal) : y.al < x.dal ? giorni(y.al, x.dal) : 0);
+  for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+    const x = lista[i], y = lista[j];
+    if (distanza(x, y) <= 90 && simili(x.k, y.k)) capo[trova(x.k)] = trova(y.k);
+  }
+  const insieme = {};
+  lista.forEach((g) => (insieme[trova(g.k)] = insieme[trova(g.k)] || []).push(g));
+  const nome = {};
+  Object.keys(insieme).forEach((c) => {
+    const nomi = {};
+    insieme[c].forEach((g) => Object.keys(g.nomi).forEach((n) => { const x = (nomi[n] = nomi[n] || { volte: 0, c1: false }); x.volte += g.nomi[n].volte; x.c1 = x.c1 || g.nomi[n].c1; }));
+    const scelto = Object.keys(nomi).sort((a, b) => nomi[b].volte - nomi[a].volte || nomi[b].c1 - nomi[a].c1 || b.length - a.length)[0];
+    insieme[c].forEach((g) => (nome[g.k] = scelto));
+  });
+  righe.forEach((r) => { if (r.evento && nome[norm(r.evento)]) r.evento = nome[norm(r.evento)]; });
+}
 function primaNotaRegistro(fogli, ordinati) {
   const norm = normPn;
   // settori: i nomi di sempre, poi il foglio «codifiche», poi quelli del file ordinato
@@ -1134,6 +1194,7 @@ function primaNotaRegistro(fogli, ordinati) {
   ordinati.filter((o) => !o.riga).forEach((o) => {
     if (!out.some((x) => x.data === o.data && Math.abs(x.entrate - o.entrate) < 0.01 && Math.abs(x.uscite - o.uscite) < 0.01)) { const c = Object.assign({}, o); delete c.riga; out.push(c); }
   });
+  unificaEventi(out);
   out.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
   out.forEach((r, i) => (r.n = i + 1));
   primaNotaDaXlsx.regole = regole;

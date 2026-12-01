@@ -219,5 +219,14 @@ td:first-child, th:first-child { padding-left: 0 }
     </div>
   </section>
 </div>
+<script>
+// al telefono il foglio A4 si rimpicciolisce per stare nello schermo (in stampa resta a grandezza vera)
+(function () {
+  var adatta = function () { var z = Math.min(1, (window.innerWidth - 8) / 800); document.querySelectorAll(".foglio").forEach(function (f) { f.style.zoom = z < 1 ? z : ""; }); };
+  adatta(); window.addEventListener("resize", adatta);
+  window.addEventListener("beforeprint", function () { document.querySelectorAll(".foglio").forEach(function (f) { f.style.zoom = ""; }); });
+  window.addEventListener("afterprint", adatta);
+})();
+</script>
 </body>
 </html>

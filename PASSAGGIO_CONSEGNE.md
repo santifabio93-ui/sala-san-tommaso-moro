@@ -62,7 +62,7 @@ Per ognuno, la persona che subentra deve essere aggiunta **prima** che serva:
 
 ## 5. Sicurezza e dati personali
 
-- La chiave in `config.js` è **pubblica per natura**: protegge tutto il **Row Level Security** di Supabase. Ogni tabella ha le sue regole (chi può leggere e scrivere secondo il ruolo); i link senza account passano da funzioni che controllano un codice segreto. Dopo ogni modifica al database conviene aprire **Supabase → Advisors → Security Advisor**.
+- La chiave in `config.js` è **pubblica per natura**: protegge tutto il **Row Level Security** di Supabase. Ogni tabella ha le sue regole (chi può leggere e scrivere secondo il ruolo); i link senza account passano da funzioni che controllano un codice segreto. Dopo ogni modifica al database conviene aprire **Supabase → Advisors → Security Advisor**. Le **viste** (`eventi`, `preparazione_operativa`) leggono i dati con i permessi di chi le ha create: devono restare in sola lettura (script 047), e una vista nuova va fatta allo stesso modo.
 - Password, chiave segreta di Supabase, `SYNC_TOKEN` e chiavi di servizi esterni **non vanno mai** nel codice né mandate in chat o per email: stanno nelle impostazioni di Supabase e nelle proprietà dello script.
 - **Tessera sanitaria**: il codice fiscale **non viene salvato**; si tiene solo un'impronta cifrata con un segreto che resta nel database, che serve a riconoscere il volontario alla cassa e non permette di risalire al codice.
 - **Dati dei volontari** (telefono, data di nascita, attestato antincendio) e **contatti di terzi** (rubrica, email di richiesta): si usano solo per le attività della sala; i volontari che non collaborano più si disattivano e, se lo chiedono, si eliminano.

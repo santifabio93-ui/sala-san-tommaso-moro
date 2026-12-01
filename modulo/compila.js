@@ -1,6 +1,6 @@
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sezioneDanza, erroriDanza, riepilogoDanza } from "../danza.js?v=2026-11-01.100";
-import { avviaParrocchia } from "./parrocchia.js?v=2026-11-01.100";
+import { sezioneDanza, erroriDanza, riepilogoDanza } from "../danza.js?v=2026-11-01.101";
+import { avviaParrocchia } from "./parrocchia.js?v=2026-11-01.101";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // Scheda di richiesta online: l'organizzatore la apre dal link personale (?t=codice), senza account.
@@ -212,14 +212,15 @@ async function caricaAllegato(file) {
 
 // --- avvio ---
 async function avvia() {
-  if (!token) { mostra(`<div class="esito"><h2>Link non completo</h2><p>Per compilare la scheda usate il link che vi ha mandato la sala. Per informazioni: salatommasomoro@gmail.com</p></div>`); return; }
+  const senzaPercorso = () => { const p = document.getElementById('modulo-percorso'); if (p) p.textContent = 'link non valido'; };
+  if (!token) { senzaPercorso(); mostra(`<div class="esito"><h2>Link non completo</h2><p>Per compilare la scheda usate il link che vi ha mandato la sala. Per informazioni: salatommasomoro@gmail.com</p></div>`); return; }
   const { data: info, error } = await sb.rpc("scheda_apri", { p_token: token });
-  if (error || !info) { mostra(`<div class="esito"><h2>Scheda non trovata</h2><p>Il link potrebbe essere scaduto o incompleto. Chiedete alla sala di mandarvene uno nuovo: salatommasomoro@gmail.com</p></div>`); return; }
+  if (error || !info) { senzaPercorso(); mostra(`<div class="esito"><h2>Scheda non trovata</h2><p>Il link potrebbe essere scaduto o incompleto. Chiedete alla sala di mandarvene uno nuovo: salatommasomoro@gmail.com</p></div>`); return; }
   let percorso = document.getElementById('modulo-percorso');
   if (!percorso) {
     // Compatibilità con una pagina HTML precedente ancora nella cache.
     const versione = document.createElement('p'); versione.className = 'hint no-print';
-    versione.append('Versione modulo 2026-11-01.100 · ');
+    versione.append('Versione modulo 2026-11-01.101 · ');
     percorso = document.createElement('span'); percorso.id = 'modulo-percorso'; versione.append(percorso);
     document.getElementById('app').before(versione);
   }

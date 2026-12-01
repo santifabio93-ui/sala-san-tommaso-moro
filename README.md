@@ -406,7 +406,8 @@ in Drive) e se lo ricorda; se per qualche ora il file non c'è, aspetta senza da
 `PRIMA_NOTA_FILE` e `PRIMA_NOTA_CARTELLA` per indicare altro). Ogni riga la classifica da solo:
 settore dal codice, categoria dalla descrizione (C1 = biglietti, SIAE, Stripe/Cinebot = commissioni, noleggio film, Enel =
 energia, donazioni…), evento dal C1, dal codice evento o dal titolo del film; i rimborsi tra le entrate diventano note di
-credito. I fogli dei settori («3 Donazioni», «103 TEATRO»…) e il riepilogo «AA25-26» non si leggono: un movimento conta
+credito. Lo stesso evento scritto in modi diversi (nella fattura «THE SQUARE», nel C1 «The Squere») viene unito, se i
+movimenti sono a non più di 90 giorni l'uno dall'altro: così costi e incassi di un film stanno insieme. I fogli dei settori («3 Donazioni», «103 TEATRO»…) e il riepilogo «AA25-26» non si leggono: un movimento conta
 solo se è nei fogli «Prima nota». In **Economia → Bilancio** (solo amministratori): entrate, uscite, risultato di gestione
 (per competenza o tutti i movimenti), costi previsti da pagare, incasso per spettatore; frasi di sintesi (costo mensile
 della struttura e quanto è coperto, settore migliore e in perdita, peso di noleggio film, SIAE e commissioni, punto di

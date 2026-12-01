@@ -756,6 +756,19 @@ class Regression(unittest.TestCase):
         self.assertEqual([r['volontario_id'] for r in rows], [other['id']])
         self.assertGreaterEqual(rpc('turni_cambio_prendi', {'p_token': a['token'], 'p_cambio': change['id']})[0], 400)
 
+    def test_read_only_views_cannot_change_bookings(self):
+        b = self.booking()
+        token = self.users['volontario']['token']
+        self.assertEqual(ok(api('/rest/v1/eventi?id=eq.' + b['id'] + '&select=titolo', token=token))[0]['titolo'], b['titolo'])
+        self.assertGreaterEqual(api('/rest/v1/eventi?id=eq.' + b['id'], 'PATCH', {'titolo': 'Cambiato dalla vista'}, token=token)[0], 400)
+        self.assertGreaterEqual(api('/rest/v1/eventi?id=eq.' + b['id'], 'DELETE', token=token)[0], 400)
+        code, data = api('/rest/v1/eventi', 'POST', {'titolo': 'Creato dalla vista', 'data': DAY, 'inizio': '10:00', 'fine': '11:00'}, token=token)
+        if code < 300:
+            self.booking_ids.extend(row['id'] for row in data)
+        self.assertGreaterEqual(code, 400)
+        self.assertGreaterEqual(api('/rest/v1/preparazione_operativa?booking_id=eq.' + b['id'], 'PATCH', {'stato': 'fatto'}, token=token)[0], 400)
+        self.assertEqual(ok(api('/rest/v1/bookings?id=eq.' + b['id'] + '&select=titolo', service=True))[0]['titolo'], b['titolo'])
+
     def test_roles_cannot_read_or_modify_forbidden_data(self):
         b = self.booking()
         expense = ok(api('/rest/v1/expenses', 'POST', {'data': DAY, 'importo': 99, 'descrizione': 'Spesa riservata test'}, token=self.users['admin']['token']))[0]

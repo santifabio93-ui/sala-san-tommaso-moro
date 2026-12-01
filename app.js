@@ -1,15 +1,15 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.100";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.100";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.100";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.101";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.101";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.101";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.100";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.100";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.100";
-import { schedaEvento } from "./evento.js?v=2026-11-01.100";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.101";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.101";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.101";
+import { schedaEvento } from "./evento.js?v=2026-11-01.101";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.100";
+const VERSIONE = "2026-11-01.101";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1632,7 +1632,7 @@ function lineChart(el, labels, values, fmtV) {
 /* ---------- fatture dei film: confrontate con la prima nota, senza contarle due volte ---------- */
 // abbina le fatture dei film ai movimenti della prima nota: una fattura già registrata non va contata di nuovo
 const normF = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
-const PAROLE_VUOTE = /^(srl|spa|sas|snc|srls|group|gruppo|italia|italy|entertainment|distribuzione|distribution|film|films|pictures|cinema|cinematografica|fondazione|societa|di|della|del|the|and)$/;
+const PAROLE_VUOTE = /^(srl|spa|sas|snc|srls|group|gruppo|italia|italy|entertainment|distribuzione|distribuzioni|distributore|distributori|distribution|distr|dist|film|films|pictures|cinema|cinematografica|fondazione|societa|di|della|del|the|and)$/;
 const paroleFornitore = (f) => String(f || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !PAROLE_VUOTE.test(w));
 const giorni = (a, b) => (new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5;
 function abbinaFatture(fatture, primaNota) {
@@ -1701,7 +1701,7 @@ function renderBilancio() {
   // i dati economici vengono da SalaTommasoMoro.xlsx: se il nome è un altro, lo script Google è una versione vecchia
   const pnAltro = S.sync.primaNotaFile && !/salatommasomoro/i.test(String(S.sync.primaNotaFile).replace(/\s/g, ""));
   $("#pn-hint").textContent = S.sync.primaNota ? `Dalla prima nota «${S.sync.primaNotaFile || ""}», letta ${ago(S.sync.primaNota)}. I dati si cambiano nel file Excel: l'app si aggiorna da sola.`
-    + (pnAltro ? " ATTENZIONE: i dati economici ora si prendono da «SalaTommasoMoro.xlsx» nella cartella «prima nota»: ricopia lo script Google (versione 2026-11-29.1)." : "") : "";
+    + (pnAltro ? " ATTENZIONE: i dati economici ora si prendono da «SalaTommasoMoro.xlsx» nella cartella «prima nota»: ricopia lo script Google (versione 2026-12-01.1)." : "") : "";
   const el = $("#pn-body");
   const Y = String(S.pnYear);
   const all = S.primaNota.filter((r) => r.data.startsWith(Y));
@@ -4736,7 +4736,7 @@ function aggiornamentiSql() {
   const chk = S.statoChk || {};
   return [
     ["002_sincronizzazione.sql", "Calendario ed email della sala", k.has("sync_calendario") && !manca(e.richieste)],
-    ["003_cassa.sql", "Cassa", S.me && "cassa" in S.me && !manca(e.cassa), "Si esegue una volta sola: non rieseguirlo se l'hai già fatto"],
+    ["003_cassa.sql", "Cassa", S.me && "cassa" in S.me && !manca(e.cassa)],
     ["004_sopralluoghi.sql", "Sopralluoghi", !manca(e.sopralluoghi)],
     ["005_cinema.sql", "Cinema e Cinebot", k.has("sync_cinebot") && !manca(e.films)],
     ["006_c1.sql", "Borderò C1", k.has("sync_c1") && !manca(e.c1)],
@@ -4752,6 +4752,7 @@ function aggiornamentiSql() {
     ["016_sas.sql", "Richieste al SAS", !manca(e2.sas) && k.has("sas_contatti")],
     ["017_sas_email.sql", "Email del SAS lette da sole", !manca(e2.sasEmail) && k.has("sync_sas")],
     ["020_modifiche_calendario.sql", "Eventi del calendario modificabili dall'app", S.bookings.length ? "fissato_app" in S.bookings[0] : undefined],
+    ["047_viste_sola_lettura.sql", "Sicurezza: le viste dei volontari si possono solo leggere", undefined, "Importante: senza, un volontario può modificare le prenotazioni"],
     ["046_fatture_film.sql", "Fatture dei film lette dalla cartella Drive e confrontate con la prima nota", S.isAdmin ? !S.loadErr2?.fatture : undefined, "Poi ricopia lo script Google (2026-11-04.6) e aggiungi «+fatture» alla MODALITA"],
     ["045_elimina_eventi_oggi.sql", "Elimina eventi da La Sala oggi", undefined, "Eseguire dopo 044: conserva le esclusioni dalle importazioni"],
     ["044_preparazione_eventi.sql", "La Sala oggi e preparazione condivisa degli eventi", !e2.preparazione, "Stati e responsabili per tecnico, chiavi, allestimento e cassa"],
