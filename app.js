@@ -1,15 +1,15 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.101";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.101";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.101";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.102";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.102";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.102";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.101";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.101";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.101";
-import { schedaEvento } from "./evento.js?v=2026-11-01.101";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.102";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.102";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.102";
+import { schedaEvento } from "./evento.js?v=2026-11-01.102";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.101";
+const VERSIONE = "2026-11-01.102";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1665,12 +1665,14 @@ function abbinaFatture(fatture, primaNota) {
   }
   return esito;
 }
-// stato di ogni fattura: già in prima nota (con le righe) oppure da registrare; calcolato una volta per caricamento
+// stato di ogni fattura: già in prima nota (con le righe) oppure da registrare; calcolato una volta per caricamento.
+// Il risultato è legato agli elenchi caricati, non al loro contenuto: a ogni ricaricamento (ogni minuto) l'app crea
+// fatture nuove, che nella mappa calcolata prima non si ritroverebbero e risulterebbero tutte «da registrare».
 function statoFatture() {
-  const chiave = `${S.fatture.length}|${S.primaNota.length}|${S.fatture.map((f) => f.file_id + f.totale).join()}`;
-  if (statoFatture.chiave === chiave) return statoFatture.esito;
+  if (statoFatture.fatture === S.fatture && statoFatture.primaNota === S.primaNota) return statoFatture.esito;
   const ordinate = [...S.fatture].filter((f) => f.data && f.totale).sort((a, b) => a.data.localeCompare(b.data));
-  statoFatture.esito = abbinaFatture(ordinate, S.primaNota); statoFatture.chiave = chiave;
+  statoFatture.esito = abbinaFatture(ordinate, S.primaNota);
+  statoFatture.fatture = S.fatture; statoFatture.primaNota = S.primaNota;
   return statoFatture.esito;
 }
 const fattureDaRegistrare = () => { const e = statoFatture(); return S.fatture.filter((f) => f.totale && !e.has(f)); };
