@@ -21,6 +21,8 @@ I permessi sono controllati dal database (Row Level Security), non solo dalla pa
 - `config.js`: indirizzo e chiave pubblica del progetto Supabase
 - `supabase/schema.sql`: tabelle e permessi, da eseguire una volta
 - `.github/workflows/keepalive.yml`: evita che il progetto gratuito di Supabase vada in pausa
+- `.github/workflows/controllo.yml`: ogni ora controlla che lo script Google giri e che il sito sia aggiornato; se no, avvisa per email
+- `.github/workflows/aggiorna-database.yml`: esegue da solo gli script SQL nuovi quando una modifica entra in `main`
 
 ## Configurazione (una volta sola, circa 30 minuti)
 
@@ -102,6 +104,60 @@ La pagina **Stato** (solo amministratore, con il numero dei problemi accanto all
   con l'avviso se una lettura è ferma;
 - le impostazioni ancora da completare (volontari, referenti del SAS, contatto del sito, convenzione, preventivo,
   catalogo). Se mancano aggiornamenti, lo dice anche la pagina «Oggi».
+- gli script Google che girano, uno per account: versione, modalità, ultimo giro e se si aggiornano da soli.
+
+## Aggiornamenti automatici e battito
+
+Tre automatismi, pensati perché l'app non si fermi più senza che nessuno se ne accorga e perché per aggiornarla
+non serva più copiare e incollare codice a mano.
+
+### Il battito: avviso se lo script Google si ferma
+- A ogni giro lo script Google manda all'app la sua versione e la sua modalità (aggiornamento `048_battito.sql`).
+- **Nell'app**: se calendario ed email non si aggiornano da più di 2 ore (o la rubrica da più di 30), chi amministra
+  vede un avviso rosso in cima a ogni pagina, con il link a *Stato*.
+- **Per email**: il workflow *Controllo automatico* gira ogni ora su GitHub. Legge solo il «battito» (orari delle
+  letture e versioni degli script, nessun dato della sala) e la pagina del sito. Se lo script è fermo, se uno script
+  con «+aggiorna» non si è aggiornato da solo o se il sito pubblicato non è l'ultima versione, apre una segnalazione
+  (*Issues*) assegnata al proprietario del repository: GitHub la manda per email. Se il problema cambia aggiunge un
+  commento; quando torna tutto a posto la chiude. Non servono segreti. Per le email: GitHub → *Settings →
+  Notifications* → «Email» attivo per *Participating, @mentions and custom* (è già così di default).
+- Di solito, se lo script è fermo, basta aprirlo in script.google.com ed eseguire **installa**, confermando i permessi.
+
+### Il database si aggiorna da solo
+Il workflow *Aggiorna il database* parte quando una modifica che tocca `supabase/` entra in `main`: esegue, in
+ordine, gli script SQL nuovi o cambiati e ricorda cosa ha fatto nella tabella `manutenzione.migrazioni` (fuori
+dallo schema `public`: l'app e il sito non la leggono). La prima volta segna gli script fino al 047 come già
+eseguiti, **senza** rieseguirli. Gli script facoltativi (riga `-- applicazione: manuale`: 018, 025, 027, 028, 030)
+non partono mai da soli. Se uno script dà errore, il workflow si ferma lì e GitHub lo segnala per email.
+
+Una volta sola:
+1. Supabase → **Access Tokens** (https://supabase.com/dashboard/account/tokens) → *Generate new token*: nome «GitHub sala», scadenza
+   lunga, permesso **Database: write** solo sul progetto della sala. Copia il token (si vede una volta sola).
+2. GitHub → *Settings → Secrets and variables → Actions → New repository secret*: nome `SUPABASE_ACCESS_TOKEN`,
+   valore il token.
+3. GitHub → *Actions → Aggiorna il database → Run workflow*, prima con «Solo prova» per vedere cosa farebbe, poi
+   senza. Da lì in poi parte da solo. Quando il token scade, il workflow lo dice: se ne crea uno nuovo allo stesso modo.
+
+Per eseguire a mano uno script facoltativo (o rieseguirne uno): *Run workflow* → «Riesegui anche questo file».
+In *Stato* risultano «fatto» gli script eseguiti da GitHub; quelli vecchi segnati come già eseguiti restano
+«non verificabili» se l'app non sa controllarli: in caso di dubbio si rieseguono così (sono tutti rieseguibili).
+
+### Lo script Google si aggiorna da solo
+Con `+aggiorna` nella `MODALITA` lo script controlla una volta all'ora se su GitHub (`main`) c'è una versione più
+nuova di `Sincronizzazione.gs` e si installa da solo, tenendo le proprietà, gli altri file del progetto e i permessi
+che ha in più. Non torna mai a una versione più vecchia. Se la versione nuova chiede permessi che il progetto non ha,
+non la installa: lo scrive nel log e il controllo orario lo segnala; si esegue a mano **aggiornaOra** e poi **installa**.
+
+Una volta sola, **per ogni account** dove gira lo script (quello personale e quello della sala):
+1. https://script.google.com/home/usersettings → accendi **API Google Apps Script**.
+2. Nel progetto incolla l'ultima `Sincronizzazione.gs` e l'ultimo `appsscript.json` (c'è il permesso nuovo
+   `script.projects`, che serve per aggiornarsi), salva ed esegui **installa**: Google chiede di confermare i permessi.
+3. *Impostazioni progetto → Proprietà script*: aggiungi `+aggiorna` alla `MODALITA` (es. `lettura+email+…+aggiorna`,
+   nell'account della sala `rubrica+aggiorna`).
+
+Da lì in poi, quando una modifica allo script entra in `main`, entro un'ora gira la versione nuova. Chi può
+modificare `main` può quindi cambiare il codice che gira negli account Google: i collaboratori del repository vanno
+scelti con cura (è lo stesso di prima, solo senza il copia e incolla).
 
 ## Oggi
 La prima pagina dell'app. Per amministratori e coordinatori raccoglie in un solo elenco, dal più urgente:

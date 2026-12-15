@@ -309,6 +309,13 @@ dialog::backdrop { background: rgba(10, 20, 25, .45) }
 .hint { font-size: .8rem; color: var(--muted) }
 .warn { padding: 9px 12px; border-radius: 8px; background: var(--due-bg); color: var(--due-fg); font-size: .86rem; font-weight: 600 }
 .ok-note { padding: 9px 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ok-fg); font-size: .86rem; font-weight: 600 }
+/* script Google fermo: in cima a ogni pagina, solo per chi amministra */
+.avviso-script { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 12px;
+  padding: 10px 14px; border-radius: var(--r); background: var(--due-bg); color: var(--due-fg); font-size: .88rem;
+  border: 1px solid color-mix(in oklab, var(--due-fg) 25%, transparent) }
+.avviso-script[hidden] { display: none }
+.avviso-script div div { margin-top: 2px; font-size: .82rem }
+.avviso-script .btn { flex: none }
 .dlg-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--line); padding-top: 14px }
 .dlg-foot .right { display: flex; gap: 8px; margin-left: auto }
 .confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: .88rem; color: var(--due-fg); font-weight: 600 }

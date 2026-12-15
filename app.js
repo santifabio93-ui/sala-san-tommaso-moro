@@ -1,15 +1,15 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.101";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.101";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.101";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.103";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.103";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.103";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.101";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.101";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.101";
-import { schedaEvento } from "./evento.js?v=2026-11-01.101";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.103";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.103";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.103";
+import { schedaEvento } from "./evento.js?v=2026-11-01.103";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.101";
+const VERSIONE = "2026-11-01.103";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -311,7 +311,7 @@ async function loadAll() {
       S.preventivo = st.data.preventivo || {};
       S.sasContatti = Array.isArray(st.data.sas_contatti) ? st.data.sas_contatti : [];
       S.tariffe = { ...DEFAULT_TARIFFE, ...(st.data.tariffe || {}) };
-      S.sync = { calendario: st.data.sync_calendario, email: st.data.sync_email, cinebot: st.data.sync_cinebot, c1: st.data.sync_c1, primaNota: st.data.sync_prima_nota, fatture: st.data.sync_fatture, primaNotaFile: st.data.prima_nota_file, sas: st.data.sync_sas, rubrica: st.data.sync_rubrica };
+      S.sync = { calendario: st.data.sync_calendario, email: st.data.sync_email, cinebot: st.data.sync_cinebot, c1: st.data.sync_c1, primaNota: st.data.sync_prima_nota, fatture: st.data.sync_fatture, primaNotaFile: st.data.prima_nota_file, sas: st.data.sync_sas, rubrica: st.data.sync_rubrica, versioni: st.data.script_versioni || {} };
       S.conv = { inizio: st.data.convenzione_inizio || null, serate: st.data.convenzione_serate || 25, anni: st.data.convenzione_anni || 20 };
       S.prezzoBiglietto = st.data.prezzo_biglietto == null ? null : Number(st.data.prezzo_biglietto);
       // impostazioni del controllo del sito (aggiornamento 12); senza lo script il controllo funziona lo stesso
@@ -453,10 +453,35 @@ function renderTabs() {
   $("#subtabs").innerHTML = sub ? sub.map((k) => `<a href="#${k}"${cur(S.view === k)}>${SUB_LABELS[k] || VIEWS[k].label}${k === "richieste" ? badge(nReq) : k === "schede" ? badge(schedeDaVerificare()) : k === "cinema" ? badge(filmsToFix()) : ""}</a>`).join("") : "";
 }
 
+/* ---------- avviso: script Google fermo ---------- */
+// Calendario ed email si leggono a ogni giro (ogni 15 minuti): se sono ferme da più di 2 ore lo script non gira.
+// La rubrica (account della sala) si legge ogni 6 ore: ferma da più di 30 ore. Lo vede solo chi amministra.
+const ORE_SCRIPT_FERMO = 2, ORE_RUBRICA_FERMA = 30;
+const daQuando = (t) => { const a = ago(t); return /fa$|adesso/.test(a) ? a : "il " + a; };
+function avvisiScript() {
+  if (!S.isAdmin || !S.sync) return [];
+  const s = S.sync, ore = (t) => (Date.now() - new Date(t).getTime()) / 36e5, out = [];
+  const ultima = [s.calendario, s.email].filter(Boolean).sort((a, b) => new Date(a) - new Date(b)).pop();
+  if (ultima && ore(ultima) > ORE_SCRIPT_FERMO)
+    out.push(`Lo script Google è fermo (ultima lettura ${daQuando(ultima)}): calendario, richieste di sala, C1 e prima nota non si aggiornano.`);
+  if (s.rubrica && ore(s.rubrica) > ORE_RUBRICA_FERMA)
+    out.push(`Lo script Google dell'account della sala è fermo (rubrica letta ${daQuando(s.rubrica)}).`);
+  return out;
+}
+function renderAvvisoScript() {
+  const el = $("#avviso-script"), avvisi = avvisiScript();
+  el.hidden = !avvisi.length || S.view === "stato";
+  if (el.hidden) return;
+  el.innerHTML = `<div><b>${avvisi.map(esc).join("<br>")}</b>
+    <div>Di solito basta aprire lo script in script.google.com ed eseguire <b>installa</b>: se Google chiede di nuovo i permessi, confermali.</div></div>
+    <a class="btn sm" href="#stato">Vedi lo stato</a>`;
+}
+
 /* ---------- render ---------- */
 function render() {
   if (!S.role) return;
   renderTabs();
+  renderAvvisoScript();
   Object.keys(VIEWS).forEach((v) => ($("#view-" + v).hidden = v !== S.view));
   $("#btn-new").hidden = !S.canWrite;
   $("#btn-loc").hidden = !S.canWrite;
@@ -1665,12 +1690,14 @@ function abbinaFatture(fatture, primaNota) {
   }
   return esito;
 }
-// stato di ogni fattura: già in prima nota (con le righe) oppure da registrare; calcolato una volta per caricamento
+// stato di ogni fattura: già in prima nota (con le righe) oppure da registrare; calcolato una volta per caricamento.
+// Il risultato è legato agli elenchi caricati, non al loro contenuto: a ogni ricaricamento (ogni minuto) l'app crea
+// fatture nuove, che nella mappa calcolata prima non si ritroverebbero e risulterebbero tutte «da registrare».
 function statoFatture() {
-  const chiave = `${S.fatture.length}|${S.primaNota.length}|${S.fatture.map((f) => f.file_id + f.totale).join()}`;
-  if (statoFatture.chiave === chiave) return statoFatture.esito;
+  if (statoFatture.fatture === S.fatture && statoFatture.primaNota === S.primaNota) return statoFatture.esito;
   const ordinate = [...S.fatture].filter((f) => f.data && f.totale).sort((a, b) => a.data.localeCompare(b.data));
-  statoFatture.esito = abbinaFatture(ordinate, S.primaNota); statoFatture.chiave = chiave;
+  statoFatture.esito = abbinaFatture(ordinate, S.primaNota);
+  statoFatture.fatture = S.fatture; statoFatture.primaNota = S.primaNota;
   return statoFatture.esito;
 }
 const fattureDaRegistrare = () => { const e = statoFatture(); return S.fatture.filter((f) => f.totale && !e.has(f)); };
@@ -4752,6 +4779,7 @@ function aggiornamentiSql() {
     ["016_sas.sql", "Richieste al SAS", !manca(e2.sas) && k.has("sas_contatti")],
     ["017_sas_email.sql", "Email del SAS lette da sole", !manca(e2.sasEmail) && k.has("sync_sas")],
     ["020_modifiche_calendario.sql", "Eventi del calendario modificabili dall'app", S.bookings.length ? "fissato_app" in S.bookings[0] : undefined],
+    ["048_battito.sql", "Battito dello script Google e registro degli aggiornamenti", chk.battito === undefined ? undefined : !!chk.battito, "Con questo l'app e il controllo di GitHub si accorgono se lo script si ferma"],
     ["047_viste_sola_lettura.sql", "Sicurezza: le viste dei volontari si possono solo leggere", undefined, "Importante: senza, un volontario può modificare le prenotazioni"],
     ["046_fatture_film.sql", "Fatture dei film lette dalla cartella Drive e confrontate con la prima nota", S.isAdmin ? !S.loadErr2?.fatture : undefined, "Poi ricopia lo script Google (2026-11-04.6) e aggiungi «+fatture» alla MODALITA"],
     ["045_elimina_eventi_oggi.sql", "Elimina eventi da La Sala oggi", undefined, "Eseguire dopo 044: conserva le esclusioni dalle importazioni"],
@@ -4782,7 +4810,11 @@ function aggiornamentiSql() {
     ["021_turni_recupero.sql", "I volontari ritrovano da soli il link dei turni", chk.recupero],
     ["019_volontari_dati.sql", "Compleanni e attestati antincendio dei volontari", !manca(e2.volontari) && !manca(e2.volDati)],
     ["018_calendario_app.sql", "Secondo calendario (in standby, facoltativo)", chk.calApp, "Serve solo se attivi il calendario dell'app", true],
-  ].map(([file, cosa, ok, nota, facoltativo]) => ({ file, cosa, ok: ok === undefined ? null : !!ok, nota, facoltativo }));
+  ].map(([file, cosa, ok, nota, facoltativo]) => {
+    // se l'app non sa controllarlo da sola, vale il registro degli aggiornamenti applicati da GitHub (aggiornamento 48)
+    const registrato = Array.isArray(chk.battito?.migrazioni) && chk.battito.migrazioni.includes(file);
+    return { file, cosa, ok: ok === undefined ? (registrato ? true : null) : !!ok, nota, facoltativo };
+  });
 }
 // le letture dello script Google: quando è stata l'ultima e ogni quanto dovrebbe arrivare (ore)
 function lettureScript() {
@@ -4798,6 +4830,18 @@ function lettureScript() {
     ...(s.rubrica ? [["Contatti della posta (rubrica)", s.rubrica, 24, "rubrica"]] : []),
   ].map(([cosa, quando, ore, modo]) => ({ cosa, quando, modo, stato: !quando ? "mai" : (Date.now() - new Date(quando)) / 36e5 > ore ? "vecchia" : "ok" }));
 }
+// gli script Google che girano (uno per account): versione, modalità e se si aggiornano da soli da GitHub
+function versioniScript() {
+  const v = Object.entries(S.sync?.versioni || {}).sort((a, b) => String(b[1].quando).localeCompare(String(a[1].quando)));
+  if (!v.length) return S.statoChk?.battito ? `<p class="hint">Gli script Google non hanno ancora mandato la loro versione: arriva al primo giro con la versione 2026-12-15.1 o successiva.</p>` : "";
+  const ultima = S.statoChk?.scriptGitHub;
+  return `<h4 style="margin:14px 0 4px">Script Google</h4>${v.map(([account, x]) => {
+    const auto = /(^|\+)aggiorna(\+|$)/.test(x.modalita || ""), indietro = ultima && x.versione && x.versione !== ultima;
+    return `<div class="todo-riga"><div><b>${esc(account)}</b> <span class="hint">· versione ${esc(x.versione || "?")} · modalità «${esc(x.modalita || "")}»</span>
+      <div class="hint">ultimo giro: ${esc(ago(x.quando))} · ${auto ? "si aggiorna da solo da GitHub" : "aggiornamento a mano (aggiungi «+aggiorna» alla MODALITA)"}${indietro ? ` · su GitHub c'è la ${esc(ultima)}` : ""}</div></div>
+      <div class="az">${indietro ? `<span class="pill acconto">da aggiornare</span>` : `<span class="pill saldato">aggiornato</span>`}</div></div>`;
+  }).join("")}`;
+}
 // controlli che richiedono una chiamata: spazio file della SIAE e funzione del calendario dell'app
 async function controlliStato() {
   const chk = {};
@@ -4805,6 +4849,11 @@ async function controlliStato() {
   try { const r = await sb.rpc("conta_oggi", { p_token: null }); chk.conta = !r.error || !/Could not find|schema cache/i.test(r.error.message || ""); } catch (x) { chk.conta = false; }
   try { const r = await sb.rpc("turni_recupera", { p_cellulare: "", p_nascita: "1900-01-01" }); chk.recupero = !r.error || !/Could not find|schema cache/i.test(r.error.message || ""); } catch (x) { chk.recupero = false; }
   try { const r = await sb.rpc("sync_calendario_app", { p_token: "-" }); chk.calApp = !r.error || !/Could not find|schema cache/i.test(r.error.message || ""); } catch (x) { chk.calApp = false; }
+  try { const r = await sb.rpc("battito"); chk.battito = r.error ? (/Could not find|schema cache/i.test(r.error.message || "") ? false : undefined) : r.data; } catch (x) { chk.battito = undefined; }
+  try {
+    const r = await fetch(REPO_RAW.replace("/supabase/", "/google-apps-script/") + "Sincronizzazione.gs", { cache: "no-store" });
+    chk.scriptGitHub = ((await r.text()).match(/const VERSIONE_SCRIPT = "([\d.-]+)"/) || [])[1] || null;
+  } catch (x) { chk.scriptGitHub = null; }
   S.statoChk = chk;
   if (S.view === "stato") renderStato();
 }
@@ -4819,7 +4868,7 @@ function renderStato() {
     <div class="toolbar"><div><h2>Stato dell'app</h2><span class="hint">Versione ${esc(VERSIONE)} · cosa è attivo e cosa manca</span></div>
       <button class="btn" type="button" id="stato-ricontrolla">Controlla di nuovo</button></div>
     ${mancanti.length ? `<div class="warn" style="margin-bottom:12px">Mancano ${mancanti.length} ${mancanti.length === 1 ? "aggiornamento" : "aggiornamenti"} del database: le funzioni collegate non si accendono finché non li esegui.</div>` : `<div class="ok-note" style="margin-bottom:12px">Il database è aggiornato: tutte le funzioni sono attive. ✓</div>`}
-    <div class="panel promemoria"><div class="section-head"><h3>Aggiornamenti del database (Supabase)</h3><span class="hint">Si eseguono in Supabase → SQL Editor → New query → incolla → Run</span></div>
+    <div class="panel promemoria"><div class="section-head"><h3>Aggiornamenti del database (Supabase)</h3><span class="hint">${S.statoChk.battito?.migrazioni?.length ? "Si applicano da soli quando una modifica entra in main (GitHub → Actions → «Aggiorna il database»); quelli facoltativi si eseguono a mano" : "Si eseguono in Supabase → SQL Editor → New query → incolla → Run"}</span></div>
       ${mancanti.length ? `<div class="actions" style="margin-bottom:8px"><button class="btn primary" type="button" id="stato-copia">Copia tutti quelli mancanti in un unico testo</button><span class="hint">poi incollalo una volta sola nel SQL Editor</span></div>` : ""}
       ${agg.map((a) => `<div class="todo-riga"><div><b>${esc(a.cosa)}</b> <span class="hint">· ${esc(a.file)}</span>${a.nota ? `<div class="hint">${esc(a.nota)}</div>` : ""}</div>
         <div class="az">${icona(a.ok)}${a.ok === false ? `<a class="btn ghost sm" href="${REPO_RAW}${a.file}" target="_blank" rel="noopener">Apri il file</a>` : ""}</div></div>`).join("")}
@@ -4828,6 +4877,7 @@ function renderStato() {
       ${letture.map((l) => `<div class="todo-riga"><div><b>${esc(l.cosa)}</b> <span class="hint">· modalità «${esc(l.modo)}»</span><div class="hint">ultima lettura: ${esc(quando(l.quando))}</div></div>
         <div class="az">${l.stato === "ok" ? `<span class="pill saldato">regolare</span>` : l.stato === "vecchia" ? `<span class="pill acconto">ferma da un po'</span>` : `<span class="pill annullata">mai letta</span>`}</div></div>`).join("")}
       <p class="hint">«Ferma da un po'» per i borderò e la prima nota può essere normale se non ci sono file nuovi. Per il resto: apri lo script Google, guarda le ultime esecuzioni ed eventuali errori.</p>
+      ${versioniScript()}
     </div>
     <div class="panel promemoria"><div class="section-head"><h3>Impostazioni da completare</h3></div>
       ${[

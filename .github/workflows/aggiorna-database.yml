@@ -1,0 +1,50 @@
+# Aggiorna il database di Supabase da solo: a ogni modifica che entra in main esegue gli script SQL nuovi o cambiati
+# della cartella supabase/ (niente più copia e incolla nel SQL Editor). Dettagli in .github/strumenti/aggiorna-database.mjs.
+#
+# Requisito (una volta sola): il segreto SUPABASE_ACCESS_TOKEN in Settings → Secrets and variables → Actions.
+# Il token si crea in Supabase → Account → Access Tokens, con il solo permesso «Database: write» su questo progetto.
+# Senza il segreto il workflow non fa niente e lo dice (non fallisce).
+#
+# A mano (Actions → Aggiorna il database → Run workflow) si può fare una prova senza scrivere, oppure rieseguire
+# un file preciso, anche uno facoltativo (es. 018_calendario_app.sql).
+name: Aggiorna il database
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/*.sql'
+      - '.github/strumenti/aggiorna-database.mjs'
+      - '.github/workflows/aggiorna-database.yml'
+  workflow_dispatch:
+    inputs:
+      prova:
+        description: 'Solo prova: mostra cosa farebbe, senza toccare il database'
+        type: boolean
+        default: false
+      riesegui:
+        description: 'Riesegui anche questo file, se serve (es. 018_calendario_app.sql). Vuoto = solo i nuovi o cambiati'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aggiorna-database
+  cancel-in-progress: false
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Esegui gli script SQL nuovi o cambiati
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROVA: ${{ inputs.prova }}
+          RIESEGUI: ${{ inputs.riesegui }}
+        run: node .github/strumenti/aggiorna-database.mjs

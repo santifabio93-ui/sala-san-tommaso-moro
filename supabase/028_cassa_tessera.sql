@@ -1,4 +1,5 @@
 -- Sala San Tommaso Moro — aggiornamento 28: cassa con la tessera sanitaria.
+-- applicazione: manuale (facoltativo: il workflow «Aggiorna il database» di GitHub non lo esegue da solo)
 -- Il computer della biglietteria resta collegato con un account «postazione» che vede solo la cassa; il volontario
 -- passa la tessera sanitaria con il lettore di codici a barre e la cassa si apre e si chiude a suo nome.
 -- Il codice fiscale NON viene salvato: si tiene solo un'impronta cifrata (SHA-256 con un «sale» segreto).

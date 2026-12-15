@@ -1,4 +1,5 @@
 -- Sala San Tommaso Moro — aggiornamento 18: un secondo calendario Google gestito dall'app.
+-- applicazione: manuale (facoltativo: il workflow «Aggiorna il database» di GitHub non lo esegue da solo)
 -- Il calendario principale della sala resta in sola lettura; in un calendario a parte (es. «Sala – App») lo script
 -- tiene allineati: prenotazioni nate nell'app o dalle email, proiezioni del cinema, sopralluoghi.
 -- Da eseguire in Supabase: SQL Editor → New query → incolla tutto → Run. Si può rieseguire senza problemi.

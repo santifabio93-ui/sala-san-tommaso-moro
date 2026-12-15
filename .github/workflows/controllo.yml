@@ -1,0 +1,34 @@
+# Controllo automatico, ogni ora: lo script Google gira? il sito pubblicato è l'ultima versione?
+# Se qualcosa non va apre una segnalazione (issue) in questo repository: GitHub manda l'email al proprietario.
+# Quando torna tutto a posto la segnalazione si chiude da sola. Dettagli in .github/strumenti/controllo.mjs.
+# Non servono segreti: legge solo il «battito» pubblico (aggiornamento 48) e la pagina del sito.
+# Nota: GitHub sospende i controlli programmati dei repository senza modifiche da 60 giorni (e lo dice per email).
+name: Controllo automatico
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: controllo
+  cancel-in-progress: false
+
+jobs:
+  controllo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # serve la data dell'ultima modifica di app e script
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Controlla script Google e sito
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/strumenti/controllo.mjs

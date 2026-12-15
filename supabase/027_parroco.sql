@@ -1,4 +1,5 @@
 -- Sala San Tommaso Moro — aggiornamento 27: ruolo «Parroco».
+-- applicazione: manuale (facoltativo: il workflow «Aggiorna il database» di GitHub non lo esegue da solo)
 -- Il parroco vede la sala in sola lettura: calendario, film e spettatori, resoconto del mese, serate del Comune e
 -- solo i TOTALI dei conti (entrate e uscite per mese dalla prima nota). Non legge direttamente le tabelle: una
 -- funzione gli prepara i dati già ridotti, senza telefoni ed email di chi affitta e senza dati dei volontari.
