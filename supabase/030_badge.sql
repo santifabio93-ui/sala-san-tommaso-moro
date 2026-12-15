@@ -1,4 +1,5 @@
 -- Sala San Tommaso Moro — aggiornamento 30: badge dei volontari (QR code e codice a barre).
+-- applicazione: manuale (facoltativo: il workflow «Aggiorna il database» di GitHub non lo esegue da solo)
 -- Ogni volontario ha un codice casuale (es. STM7K3QX9PA) da stampare su una tesserina o da mostrare dal telefono:
 -- alla postazione della cassa vale come la tessera sanitaria. Il codice non contiene dati personali.
 -- Serve l'aggiornamento 28 (cassa con la tessera). Da eseguire in Supabase: SQL Editor → New query → incolla tutto

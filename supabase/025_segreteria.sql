@@ -1,4 +1,5 @@
 -- Sala San Tommaso Moro — aggiornamento 25: ruolo «Segreteria».
+-- applicazione: manuale (facoltativo: il workflow «Aggiorna il database» di GitHub non lo esegue da solo)
 -- Per chi aiuta a tenere l'agenda della sala: calendario, prenotazioni, richieste, schede di richiesta e sopralluoghi.
 -- Non vede cassa, incassi dei film, prima nota, donazioni, dati dei volontari, SAS e impostazioni.
 -- Da eseguire in Supabase: SQL Editor → New query → incolla tutto → Run. Si può rieseguire senza problemi.

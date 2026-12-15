@@ -19,7 +19,7 @@ Non c'è un server da tenere acceso: GitHub, Supabase e Google funzionano da sol
 - `index.html`, `style.css`, `app.js`: l'app (in `app.js` ogni pagina ha un blocco che inizia con `/* ---------- nome ---------- */`).
 - `badge.js`, `sas-email.js`, `sito.js`: pezzi separati (badge dei volontari, lettura delle email del SAS, controllo del sito).
 - `modulo/`: le pagine dei link (`turni`, `pulizie`, `conta`, `compila`, `social`) e la scheda stampabile.
-- `supabase/`: gli script del database, numerati. Si eseguono **in ordine** nel SQL Editor di Supabase; si possono rieseguire.
+- `supabase/`: gli script del database, numerati. Si eseguono **in ordine** e si possono rieseguire: da `048` in poi li esegue da solo il workflow *Aggiorna il database* quando entrano in `main` (README, «Aggiornamenti automatici e battito»); a mano nel SQL Editor solo i facoltativi.
 - `google-apps-script/`: lo script Google (`Sincronizzazione.gs`) e i suoi permessi (`appsscript.json`).
 
 ## 2. Gli account che servono (da passare di mano)
@@ -40,6 +40,8 @@ Per ognuno, la persona che subentra deve essere aggiunta **prima** che serva:
 |---|---|---|
 | ogni mese | **scaricare il backup** (l'app lo ricorda in *Oggi*) e salvarlo nel Drive della sala, cartella «Backup gestionale» | *Economia → Spese e tariffe → Esporta tutto* |
 | ogni mese | aprire **Stato**: tutte le letture dello script devono essere recenti e gli script SQL eseguiti | *Stato* |
+| quando arriva l'email | il *Controllo automatico* di GitHub ha aperto una segnalazione: di solito lo script Google è fermo (eseguire `installa`) | GitHub → *Issues* |
+| ogni anno | rinnovare il token `SUPABASE_ACCESS_TOKEN` se è scaduto (il workflow *Aggiorna il database* lo segnala) | Supabase → *Access Tokens*, GitHub → *Secrets* |
 | ogni settimana | il progetto Supabase gratuito si mette in pausa dopo 7 giorni senza uso: c'è un'azione di GitHub che lo tiene sveglio; se si ferma, in Supabase basta «Restore» | GitHub → *Actions* |
 | se un link gira troppo | **rinnovare** il link (pulizie, social) o il link personale del volontario | pagina del riquadro relativo |
 | a inizio anno | controllare tariffe, convenzione del Comune e che in «SalaTommasoMoro.xlsx» (cartella «prima nota») ci sia il foglio «Prima nota» del nuovo anno (es. «Prima nota 27») | *Economia*, *Comune* |
@@ -50,6 +52,7 @@ Per ognuno, la persona che subentra deve essere aggiunta **prima** che serva:
 1. Su script.google.com crea un progetto, incolla `Sincronizzazione.gs` e `appsscript.json` (in *Impostazioni progetto* spunta «Mostra il file manifest»).
 2. *Impostazioni progetto → Proprietà script*: `SUPABASE_URL`, `SUPABASE_KEY` (la chiave pubblica), `SYNC_TOKEN` (il codice di sincronizzazione, in Supabase nella tabella `sync_tokens`), `MODALITA` (es. `lettura+email+cinema+c1+primanota+fatture+sas+foglietto`).
 3. Esegui `installa` e concedi i permessi. Le funzioni `prova…` scrivono nel log cosa leggono.
+4. Per gli aggiornamenti automatici: interruttore «API Google Apps Script» acceso (script.google.com/home/usersettings) e `+aggiorna` nella `MODALITA`.
 
 **L'app non si apre o mostra dati vecchi**
 - *Stato* dice cosa manca (script SQL non eseguiti, letture ferme).
@@ -71,5 +74,6 @@ Per ognuno, la persona che subentra deve essere aggiunta **prima** che serva:
 ## 6. Modificare il codice
 
 - Si modifica il file, si cambia `VERSIONE` in `app.js` e i `?v=…` in `index.html` e nelle pagine di `modulo/` (così i telefoni scaricano la versione nuova), si salva su GitHub: in un paio di minuti è online.
-- Le modifiche al database si fanno **solo** con un nuovo script numerato in `supabase/`, da eseguire nel SQL Editor; mai a mano senza lasciarne traccia.
+- Le modifiche al database si fanno **solo** con un nuovo script numerato in `supabase/` (rieseguibile, con la sua intestazione): quando entra in `main` lo esegue il workflow *Aggiorna il database*. Mai modifiche a mano senza lasciarne traccia.
+- Lo script Google: si cambia `Sincronizzazione.gs` e si aumenta `VERSIONE_SCRIPT` (es. `2026-12-15.2`): gli script con `+aggiorna` si aggiornano da soli entro un'ora. Senza aumentare la versione non si aggiorna niente.
 - Per le prove c'è il database di prova di Supabase o una copia del progetto: non provare sul database vero.

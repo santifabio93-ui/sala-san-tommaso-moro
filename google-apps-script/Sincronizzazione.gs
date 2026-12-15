@@ -40,6 +40,11 @@
  *                  il calendario e non legge le richieste (lo fa già l'altro account). Lo SYNC_TOKEN può essere lo stesso.
  *                  aggiungi "+fatture" per leggere i PDF delle fatture dei film (cartelle Drive «FATTURE FILM 2026», «… 2027»…;
  *                  oppure gli id in FATTURE_CARTELLA, separati da virgola): l'app le confronta con la prima nota
+ *                  aggiungi "+aggiorna" perché lo script si aggiorni da solo, una volta all'ora, all'ultima versione
+ *                  pubblicata su GitHub (ramo main). Serve una volta per account: l'interruttore «API Google Apps
+ *                  Script» acceso in https://script.google.com/home/usersettings e il permesso script.projects
+ *                  (appsscript.json di GitHub, poi «installa»). Non torna mai indietro di versione e, se una versione
+ *                  nuova chiede altri permessi, non la installa da solo: lo dice nel log (esegui «aggiornaOra»).
  *   CALENDARIO     (facoltativo) id del calendario; se manca si usa quello principale dell'account
  *   CALENDARIO_DAL (facoltativo) da che giorno leggere il calendario, es. 2026-01-01; se manca, gli ultimi 60 giorni
  *   CALENDARIO_APP (per la modalità "+app") id di un SECONDO calendario, es. «Sala – App», che lo script tiene
@@ -55,7 +60,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-12-01.1"; // compare nel log: serve a capire se il codice incollato è l'ultimo
+const VERSIONE_SCRIPT = "2026-12-15.1"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;
@@ -82,6 +87,9 @@ function sincronizza() {
   const prova = (nome, fn) => { try { fn(); } catch (e) { errori.push(nome + ": " + e.message); Logger.log("ERRORE " + nome + ": " + e.message); } };
   try {
     Logger.log("Script versione " + VERSIONE_SCRIPT + " · modalità: " + cfg.modalita);
+    // prima di tutto: se su GitHub c'è una versione nuova si installa (vale dal giro successivo)
+    if (/(^|\+)aggiorna(\+|$)/.test(cfg.modalita)) prova("aggiornamento", () => aggiornaSeServe());
+    prova("versione", () => mandaVersione(cfg));
     spostaMemoriaC1();
     const scrivi = cfg.modalita.indexOf("calendario") !== -1;
     if (scrivi || cfg.modalita.indexOf("lettura") !== -1) prova("calendario", () => sincronizzaCalendario(cfg, scrivi));
@@ -138,6 +146,110 @@ function rpc(cfg, nome, corpo) {
   if (code >= 300) throw new Error(nome + " → HTTP " + code + ": " + res.getContentText());
   const testo = res.getContentText();
   return testo ? JSON.parse(testo) : null;
+}
+
+/* ---------------- battito e aggiornamento automatico ---------------- */
+
+// a ogni giro lo script dice all'app con che versione e modalità gira: se si ferma, l'app e il controllo di GitHub
+// se ne accorgono (aggiornamento 48 del database). L'indirizzo dell'account resta nel database, non nel battito pubblico.
+function mandaVersione(cfg) {
+  try {
+    rpc(cfg, "sync_script_push", { p_account: Session.getEffectiveUser().getEmail() || "script", p_versione: VERSIONE_SCRIPT, p_modalita: cfg.modalita });
+  } catch (e) {
+    if (/HTTP 404/.test(e.message)) return; // senza l'aggiornamento 48 la funzione non c'è ancora: non è un errore dello script
+    throw e;
+  }
+}
+
+// con «+aggiorna» nella MODALITA lo script si aggiorna da solo dall'ultima versione su GitHub (ramo main).
+// Serve una volta sola, per ogni account: l'interruttore «API Google Apps Script» acceso in
+// https://script.google.com/home/usersettings e il permesso script.projects (appsscript.json, poi «installa»).
+// Non torna mai a una versione più vecchia e non installa da solo una versione che chiede permessi nuovi.
+const AGGIORNA_DA = "https://raw.githubusercontent.com/santifabio93-ui/sala-san-tommaso-moro/main/google-apps-script/";
+const AGGIORNA_OGNI_MINUTI = 60;
+
+function aggiornaSeServe() {
+  const mem = PropertiesService.getScriptProperties();
+  if (Date.now() - Number(mem.getProperty("AGGIORNA_ULTIMA") || 0) < AGGIORNA_OGNI_MINUTI * 60000) return;
+  mem.setProperty("AGGIORNA_ULTIMA", String(Date.now()));
+  aggiornaDaGitHub(false);
+}
+
+// da eseguire a mano: installa subito l'ultima versione di GitHub, anche se chiede permessi nuovi (poi esegui «installa»)
+function aggiornaOra() {
+  aggiornaDaGitHub(true);
+}
+
+function aggiornaDaGitHub(aMano) {
+  const codice = scaricaDaGitHub("Sincronizzazione.gs");
+  const nuova = versioneScript(codice);
+  if (!nuova || codice.indexOf("function sincronizza(") === -1 || codice.indexOf("function aggiornaDaGitHub(") === -1)
+    throw new Error("il file scaricato da GitHub non sembra lo script della sala: non lo installo");
+  if (confrontaVersioni(nuova, VERSIONE_SCRIPT) <= 0) {
+    if (aMano) Logger.log("Aggiornamento: lo script è già all'ultima versione (" + VERSIONE_SCRIPT + "; su GitHub " + nuova + ").");
+    return false;
+  }
+  const manifestoGitHub = JSON.parse(scaricaDaGitHub("appsscript.json"));
+  const api = "https://script.googleapis.com/v1/projects/" + ScriptApp.getScriptId() + "/content";
+  const auth = { Authorization: "Bearer " + ScriptApp.getOAuthToken() };
+  const letto = UrlFetchApp.fetch(api, { headers: auth, muteHttpExceptions: true });
+  if (letto.getResponseCode() !== 200) throw new Error(erroreApiScript(letto));
+  const files = JSON.parse(letto.getContentText()).files || [];
+  const principale = files.filter((f) => f.type === "SERVER_JS" && f.source.indexOf("const VERSIONE_SCRIPT") !== -1);
+  const manifesto = files.find((f) => f.type === "JSON" && f.name === "appsscript");
+  if (principale.length !== 1 || !manifesto) throw new Error("nel progetto non trovo un solo file dello script e il suo appsscript.json: aggiorna a mano");
+  const unito = unisciManifesto(manifesto.source, manifestoGitHub);
+  if (unito.nuoviPermessi.length && !aMano) {
+    Logger.log("Aggiornamento: la versione " + nuova + " chiede permessi nuovi (" + unito.nuoviPermessi.join(", ") +
+      "): non la installo da solo. Apri lo script, esegui «aggiornaOra» e poi «installa».");
+    return false;
+  }
+  principale[0].source = codice;
+  manifesto.source = unito.testo;
+  const scritto = UrlFetchApp.fetch(api, {
+    method: "put", contentType: "application/json", headers: auth, muteHttpExceptions: true,
+    payload: JSON.stringify({ files: files.map((f) => ({ name: f.name, type: f.type, source: f.source })) }),
+  });
+  if (scritto.getResponseCode() !== 200) throw new Error(erroreApiScript(scritto));
+  Logger.log("Aggiornamento: installata la versione " + nuova + " (prima " + VERSIONE_SCRIPT + "); vale dal prossimo giro." +
+    (unito.nuoviPermessi.length ? " Ora esegui «installa» per confermare i permessi nuovi: " + unito.nuoviPermessi.join(", ") : ""));
+  return true;
+}
+
+function scaricaDaGitHub(nome) {
+  const r = UrlFetchApp.fetch(AGGIORNA_DA + nome + "?t=" + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error("GitHub → HTTP " + r.getResponseCode() + " scaricando " + nome);
+  return r.getContentText();
+}
+
+const versioneScript = (codice) => (String(codice).match(/const VERSIONE_SCRIPT = "(\d{4}-\d{2}-\d{2}\.\d+)"/) || [])[1] || "";
+
+// "2026-12-15.2" > "2026-12-15.1" > "2026-12-01.9"; con una versione illeggibile non si aggiorna (0)
+function confrontaVersioni(a, b) {
+  const pa = /^(\d{4}-\d{2}-\d{2})\.(\d+)$/.exec(a || ""), pb = /^(\d{4}-\d{2}-\d{2})\.(\d+)$/.exec(b || "");
+  if (!pa || !pb) return 0;
+  if (pa[1] !== pb[1]) return pa[1] < pb[1] ? -1 : 1;
+  return Math.sign(Number(pa[2]) - Number(pb[2]));
+}
+
+// il manifest di GitHub, tenendo i permessi e i servizi in più del progetto (es. il calendario in scrittura per «+app»)
+function unisciManifesto(testoAttuale, nuovo) {
+  const attuale = JSON.parse(testoAttuale || "{}");
+  const prima = attuale.oauthScopes || [], dopo = nuovo.oauthScopes || [];
+  const unito = Object.assign({}, nuovo, { oauthScopes: dopo.concat(prima.filter((s) => dopo.indexOf(s) === -1)) });
+  const servizi = ((nuovo.dependencies || {}).enabledAdvancedServices || []).slice();
+  ((attuale.dependencies || {}).enabledAdvancedServices || []).forEach((s) => {
+    if (!servizi.some((x) => x.serviceId === s.serviceId)) servizi.push(s);
+  });
+  if (servizi.length) unito.dependencies = Object.assign({}, nuovo.dependencies, { enabledAdvancedServices: servizi });
+  return { testo: JSON.stringify(unito, null, 2), nuoviPermessi: dopo.filter((s) => prima.indexOf(s) === -1) };
+}
+
+function erroreApiScript(res) {
+  const t = res.getContentText();
+  if (/Apps Script API|usersettings/i.test(t)) return "per questo account è spento l'interruttore «API Google Apps Script»: accendilo in https://script.google.com/home/usersettings";
+  if (res.getResponseCode() === 403) return "manca il permesso di aggiornare lo script (script.projects): incolla l'appsscript.json di GitHub ed esegui «installa»";
+  return "API di Apps Script → HTTP " + res.getResponseCode() + ": " + t.slice(0, 300);
 }
 
 /* ---------------- calendario ---------------- */

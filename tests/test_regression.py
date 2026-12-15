@@ -1924,5 +1924,49 @@ class Regression(unittest.TestCase):
         page.goto('http://127.0.0.1:8765/#resoconto')
         expect(page.locator('#reso-body [data-semaforo-economico]')).to_have_attribute('data-semaforo-economico','verde')
 
+    def test_battito_script_fermo_avviso_e_versioni(self):
+        token = ok(api('/rest/v1/sync_tokens', service=True))[0]['token']
+        prima = ok(api('/rest/v1/settings?id=eq.1&select=sync_calendario,sync_email,script_versioni', service=True))[0]
+        adesso = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
+        vecchio = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 5 * 3600))
+        try:
+            # lo script manda versione e modalità solo con il codice giusto
+            self.assertGreaterEqual(rpc('sync_script_push', {'p_token': 'sbagliato', 'p_account': 'x', 'p_versione': 'x', 'p_modalita': 'x'})[0], 400)
+            ok(rpc('sync_script_push', {'p_token': token, 'p_account': 'script-test@example.test',
+                                        'p_versione': '2026-12-15.1', 'p_modalita': 'lettura+email+aggiorna'}))
+            # il battito si legge senza accesso ma non contiene indirizzi né dati della sala
+            battito = ok(rpc('battito', {}))
+            self.assertEqual(set(battito), {'adesso', 'letture', 'script', 'migrazioni'})
+            self.assertNotIn('@', json.dumps(battito))
+            self.assertIn({'versione': '2026-12-15.1', 'modalita': 'lettura+email+aggiorna'},
+                          [{k: v for k, v in x.items() if k != 'quando'} for x in battito['script']])
+            codice, righe = api('/rest/v1/settings?select=script_versioni')
+            self.assertTrue(codice >= 400 or righe == [], 'senza accesso le impostazioni restano chiuse')
+            # script fermo da 5 ore: l'amministratore lo vede in cima a ogni pagina, il volontario no
+            ok(api('/rest/v1/settings?id=eq.1', 'PATCH', {'sync_calendario': vecchio, 'sync_email': vecchio}, service=True))
+            self.context.route('**/raw.githubusercontent.com/**', lambda route: route.fulfill(
+                content_type='text/plain', body='const VERSIONE_SCRIPT = "2026-12-15.2";'))
+            page = self.login()
+            avviso = page.locator('#avviso-script')
+            expect(avviso).to_be_visible(timeout=20000)
+            expect(avviso).to_contain_text('Lo script Google è fermo (ultima lettura 5 ore fa)')
+            avviso.get_by_role('link', name='Vedi lo stato').click()
+            expect(page.locator('#stato-body')).to_contain_text('script-test@example.test', timeout=20000)
+            expect(page.locator('#stato-body')).to_contain_text("su GitHub c'è la 2026-12-15.2")
+            expect(page.locator('#stato-body')).to_contain_text('si aggiorna da solo da GitHub')
+            expect(avviso).to_be_hidden()
+            page.locator('#app [data-logout]').click()
+            volontario = self.login('volontario')
+            expect(volontario.locator('#avviso-script')).to_be_hidden()
+            volontario.locator('#app [data-logout]').click()
+            # torna regolare: l'avviso sparisce
+            ok(api('/rest/v1/settings?id=eq.1', 'PATCH', {'sync_calendario': adesso, 'sync_email': adesso}, service=True))
+            page = self.login()
+            expect(page.locator('#app')).to_be_visible()
+            page.wait_for_timeout(1500)
+            expect(page.locator('#avviso-script')).to_be_hidden()
+        finally:
+            ok(api('/rest/v1/settings?id=eq.1', 'PATCH', prima, service=True))
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
