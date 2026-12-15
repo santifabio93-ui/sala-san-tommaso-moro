@@ -139,6 +139,8 @@ Una volta sola:
    senza. Da lì in poi parte da solo. Quando il token scade, il workflow lo dice: se ne crea uno nuovo allo stesso modo.
 
 Per eseguire a mano uno script facoltativo (o rieseguirne uno): *Run workflow* → «Riesegui anche questo file».
+In *Stato* risultano «fatto» gli script eseguiti da GitHub; quelli vecchi segnati come già eseguiti restano
+«non verificabili» se l'app non sa controllarli: in caso di dubbio si rieseguono così (sono tutti rieseguibili).
 
 ### Lo script Google si aggiorna da solo
 Con `+aggiorna` nella `MODALITA` lo script controlla una volta all'ora se su GitHub (`main`) c'è una versione più

@@ -56,7 +56,8 @@ language sql stable security definer set search_path = public as $$
       'rubrica', to_jsonb(s)->'sync_rubrica'),
     -- una voce per ogni account Google che fa girare lo script, senza l'indirizzo
     'script', coalesce((select jsonb_agg(v order by v->>'quando' desc) from jsonb_each(coalesce(s.script_versioni, '{}'::jsonb)) as e(k, v)), '[]'::jsonb),
-    'migrazioni', coalesce((select jsonb_agg(m.nome order by m.nome) from manutenzione.migrazioni m), '[]'::jsonb))
+    -- solo quelli eseguiti davvero da GitHub: i vecchi segnati come «già applicati» restano da verificare a vista
+    'migrazioni', coalesce((select jsonb_agg(m.nome order by m.nome) from manutenzione.migrazioni m where m.come = 'automatico'), '[]'::jsonb))
   from public.settings s where s.id = 1
 $$;
 revoke all on function public.battito() from public;
