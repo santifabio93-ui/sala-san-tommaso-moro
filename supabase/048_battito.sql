@@ -18,6 +18,7 @@ create table if not exists manutenzione.migrazioni (
   applicata timestamptz not null default now()
 );
 revoke all on manutenzione.migrazioni from public;
+alter table manutenzione.migrazioni enable row level security; -- nessuna regola: solo il proprietario (le funzioni e GitHub)
 
 -- ---------- versione dello script Google, per account ----------
 alter table public.settings add column if not exists script_versioni jsonb not null default '{}'::jsonb;

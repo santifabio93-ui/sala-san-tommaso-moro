@@ -60,7 +60,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-12-15.1"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
+const VERSIONE_SCRIPT = "2026-12-15.2"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;

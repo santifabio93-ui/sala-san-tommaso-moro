@@ -68,7 +68,8 @@ create table if not exists manutenzione.migrazioni (
   come text not null default 'automatico',
   applicata timestamptz not null default now()
 );
-revoke all on manutenzione.migrazioni from public;`;
+revoke all on manutenzione.migrazioni from public;
+alter table manutenzione.migrazioni enable row level security;`;
 
 const riga = (f, come) => `insert into manutenzione.migrazioni (nome, impronta, come) values (${letterale(f.nome)}, ${letterale(f.impronta)}, ${letterale(come)})
   on conflict (nome) do update set impronta = excluded.impronta, come = excluded.come, applicata = now();`;
