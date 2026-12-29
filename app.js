@@ -168,7 +168,7 @@ async function start() {
   $("#me-pw").hidden = (user.app_metadata && user.app_metadata.provider) !== "email";
   show("app");
   route();
-  await loadAll();
+  await loadAll(true);
   startRealtime();
   if (S.staff) { controllaSito(); setInterval(() => { if (!document.hidden) controllaSito(); }, 30 * 60000); }
 }
@@ -229,6 +229,9 @@ let bozza = null;
 document.addEventListener("input", (e) => { if (e.target.matches("main textarea, main input:not([type=search]):not([type=checkbox]):not([type=radio]):not([type=file])")) bozza = { el: e.target, quando: Date.now() }; });
 document.addEventListener("submit", () => { bozza = null; }, true);
 const staScrivendo = () => !!bozza && bozza.el.isConnected && !!bozza.el.value && !bozza.el.closest("main").hidden && Date.now() - bozza.quando < 10 * 60000;
+
+// per gli aggiornamenti che partono da soli (dati, controllo del sito, email del SAS)
+const ridisegna = () => (staScrivendo() ? renderTabs() : render());
 
 let inSfondo = false;
 async function loadAll(sfondo = false) {
@@ -353,10 +356,10 @@ async function loadAll(sfondo = false) {
     if (c1r.data) S.c1 = c1r.data.map((r) => ({ ...r, ora: hm(r.ora), lordo: Number(r.lordo) || 0, iva: Number(r.iva) || 0, imponibile_iva: Number(r.imponibile_iva) || 0, righe: r.righe || [] }));
     if (so.data) S.sopralluoghi = so.data.map((r) => ({ ...r, ora: hm(r.ora), esigenze: r.esigenze || [] }));
     S.datiCaricati = true;
-    if (inSfondo && staScrivendo()) renderTabs(); else render();
+    if (inSfondo) ridisegna(); else render();
     // le email del SAS si leggono con il modulo a parte: lo carico la prima volta e ridisegno
     if (S.canWrite && (S.sasEmail.length || S.programmazione.length || S.richiesteFilm.length)) {
-      if (!sasMod) import(`./sas-email.js?v=${VERSIONE}`).then((m) => { sasMod = m; render(); elaboraEmailSas(); });
+      if (!sasMod) import(`./sas-email.js?v=${VERSIONE}`).then((m) => { sasMod = m; ridisegna(); elaboraEmailSas(); });
       else elaboraEmailSas();
     }
   })();
@@ -3059,7 +3062,7 @@ async function controllaSito() {
     S.sito = { ...S.sito, stato: "errore", err: e.message || String(e) };
   }
   confrontaSito();
-  render();
+  ridisegna();
 }
 // rifà il confronto con i dati attuali dell'app (senza rileggere il sito)
 function confrontaSito() {
@@ -4634,7 +4637,7 @@ async function pulisciProgrammazione() {
     if (Object.keys(agg).length) { const { error } = await sb.from("programmazione").update(agg).eq("id", tieni.id); if (!error) { Object.assign(tieni, agg); cambi++; } }
     if (via.length) { const { error } = await sb.from("programmazione").delete().in("id", via.map((p) => p.id)); if (!error) { S.programmazione = S.programmazione.filter((p) => !via.includes(p)); cambi += via.length; } }
   }
-  if (cambi) render();
+  if (cambi) ridisegna();
 }
 async function elaboraEmailSas() {
   // le conferme lette senza il minimo (le email del SAS sono in HTML: «min. &euro; 100.00») si rileggono una volta sola
@@ -4658,7 +4661,7 @@ async function elaboraEmailSas() {
     await sb.from("sas_email").update({ elaborata: true }).eq("id", m.id);
     m.elaborata = true;
   }
-  render();
+  ridisegna();
 }
 // per ogni richiesta in attesa: la conferma automatica o la riga della risposta scritta che parla di quel film
 function propostaSas(r) {
