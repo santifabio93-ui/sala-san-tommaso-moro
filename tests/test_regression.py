@@ -2007,5 +2007,31 @@ class Regression(unittest.TestCase):
         page.locator('#oggi-aggiorna').click()
         expect(page.locator('.sala-oggi-header .eyebrow')).not_to_have_text(prima)
 
+    def test_turni_evento_in_opzione_si_conferma(self):
+        b = self.booking()
+        ok(api('/rest/v1/bookings?id=eq.'+b['id'], 'PATCH', {'stato': 'opzione'}, service=True))
+        page = self.login()
+        page.goto('http://127.0.0.1:8765/#turni/'+b['id'])
+        expect(page.locator('.turni-opzione')).to_contain_text('i volontari non lo vedono')
+        page.locator('[data-conferma="'+b['id']+'"]').click()
+        expect(page.locator('.turni-opzione')).to_have_count(0)
+        self.assertEqual(ok(api('/rest/v1/bookings?id=eq.'+b['id']+'&select=stato', service=True))[0]['stato'], 'confermata')
+
+    def test_evento_che_e_un_film_non_chiede_la_scheda(self):
+        b = self.booking()
+        titolo = 'Pellicola ' + uuid4().hex[:8]
+        ok(api('/rest/v1/bookings?id=eq.'+b['id'], 'PATCH', {'titolo': titolo + ' film', 'tipo': ''}, service=True))
+        film = ok(api('/rest/v1/films', 'POST', {'titolo': titolo}, service=True))[0]
+        try:
+            ok(api('/rest/v1/proiezioni', 'POST', {'film_id': film['id'], 'data': DAY, 'ora': '20:45'}, service=True))
+            page = self.login()
+            page.goto('http://127.0.0.1:8765/#evento/'+b['id'])
+            voce = page.locator('[data-prep-voce="informazioni"]')
+            expect(voce).to_contain_text('Supporto e prova')
+            expect(voce).to_contain_text('Apri cinema')
+            expect(page.locator('#view-evento')).not_to_contain_text('Scheda da richiedere')
+        finally:
+            ok(api('/rest/v1/films?id=eq.'+film['id'], 'DELETE', service=True))
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

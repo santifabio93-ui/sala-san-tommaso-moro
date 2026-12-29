@@ -876,3 +876,4 @@ nav.tabs { position: relative }
 @media(max-width:480px){.eco-semaforo{gap:12px}.eco-esito strong{font-size:1.35rem}}
 /* La Sala oggi: voci raggruppate e «Quando hai tempo»; richieste messe da parte */
 .oggi-dopo{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.oggi-dopo>summary,.req-altre>summary{cursor:pointer;font-weight:600}.oggi-gruppo{margin-top:4px;font-size:.86rem}.oggi-gruppo summary{cursor:pointer;color:var(--accent)}.oggi-gruppo a{display:block;padding:6px 0;color:inherit;overflow-wrap:anywhere}.req-altre{margin-top:18px}.req-altre>.actions{margin:12px 0;flex-wrap:wrap}
+.turni-opzione{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;padding:10px 14px;border-radius:8px;background:var(--opz-bg);color:var(--opz-fg)}
