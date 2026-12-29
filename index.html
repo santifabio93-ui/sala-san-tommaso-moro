@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=2026-11-01.105">
+<link rel="stylesheet" href="style.css?v=2026-11-01.106">
 </head>
 <body>
 <!-- sipario d'ingresso: si apre quando l'app è pronta (o dopo qualche secondo comunque) -->
@@ -48,7 +48,7 @@
       <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.3-.4-3.5z"/></svg>
       Accedi con Google
     </button>
-    <p><a class="btn" href="modulo/cassa.html?v=2026-11-01.105">Cassa con badge · senza account</a></p>
+    <p><a class="btn" href="modulo/cassa.html?v=2026-11-01.106">Cassa con badge · senza account</a></p>
     <details class="login-pw"><summary>Non hai un account Google? Entra con email e password</summary>
       <form id="login-pw" class="form" novalidate>
         <div class="field"><label for="login-email">Email</label><input id="login-email" type="email" autocomplete="username"></div>
@@ -225,7 +225,7 @@
     <div id="cassa-tessera" class="panel" hidden></div>
     <div class="toolbar">
       <div class="fondo"><span class="eyebrow">Fondo cassa attuale</span><b id="fondo-attuale" class="num"></b><span class="hint" id="fondo-hint"></span></div>
-      <div class="actions"><a class="btn" href="modulo/cassa.html?v=2026-11-01.105" target="_blank" rel="noopener">Postazione con badge senza account</a><button class="btn primary" id="btn-cassa" type="button">+ Apri cassa</button></div>
+      <div class="actions"><a class="btn" href="modulo/cassa.html?v=2026-11-01.106" target="_blank" rel="noopener">Postazione con badge senza account</a><button class="btn primary" id="btn-cassa" type="button">+ Apri cassa</button></div>
     </div>
     <div class="panel"><div class="tbl-wrap" id="cassa-list"></div></div>
   </main>
@@ -294,7 +294,28 @@
               <div class="field"><label for="r-biglietto">Biglietto cinema (€)</label><input id="r-biglietto" type="number" min="0" step="0.5" inputmode="decimal" placeholder="es. 6"></div>
             </div>
             <label class="check"><input type="checkbox" id="r-iva-supp"> Applica l'IVA anche ai supplementi (biglietteria, tappeto, attività commerciale)</label>
-            <div><button class="btn" type="submit" id="r-save">Salva tariffe</button></div>
+            <div><button class="btn" type="submit" id="r-save">Salva tariffe</button> <button class="btn" type="button" id="btn-tariffario">Stampa tariffario</button></div>
+          </form>
+        </div>
+        <div class="panel">
+          <div class="section-head"><h2>Dati per i documenti</h2><span class="hint">Per lettera di conferma, ricevute e tariffario</span></div>
+          <form id="documenti-form" class="stack" style="gap:12px" novalidate>
+            <div class="rates">
+              <div class="field"><label for="do-set-intestazione">Intestazione</label><input id="do-set-intestazione" type="text" ></div>
+              <div class="field"><label for="do-set-indirizzo">Indirizzo</label><input id="do-set-indirizzo" type="text" ></div>
+              <div class="field"><label for="do-set-cf">Codice fiscale</label><input id="do-set-cf" type="text" ></div>
+              <div class="field"><label for="do-set-piva">Partita IVA</label><input id="do-set-piva" type="text" ></div>
+              <div class="field"><label for="do-set-firma">Chi firma (legale rappresentante)</label><input id="do-set-firma" type="text" ></div>
+              <div class="field"><label for="do-set-iban">IBAN della sala</label><input id="do-set-iban" type="text" autocomplete="off" spellcheck="false"></div>
+              <div class="field"><label for="do-set-oraria">Tariffa oraria (€, facoltativa)</label><input id="do-set-oraria" type="number" min="0" step="1" inputmode="decimal"></div>
+              <div class="field"><label for="do-set-acconto">Acconto (% del totale)</label><input id="do-set-acconto" type="number" min="0" max="100" step="1" inputmode="decimal"></div>
+              <div class="field"><label for="do-set-giorni_acconto">Acconto: entro quanti giorni</label><input id="do-set-giorni_acconto" type="number" min="0" step="1" inputmode="numeric"></div>
+              <div class="field"><label for="do-set-giorni_saldo">Saldo: entro quanti giorni dall'evento</label><input id="do-set-giorni_saldo" type="number" min="0" step="1" inputmode="numeric"></div>
+              <div class="field"><label for="do-set-giorni_disdetta">Disdetta: quanti giorni prima</label><input id="do-set-giorni_disdetta" type="number" min="0" step="1" inputmode="numeric"></div>
+            </div>
+            <p class="hint">Le condizioni lasciate vuote non compaiono nei documenti e si possono cambiare ogni volta.</p>
+            <div id="do-set-error"></div>
+            <div><button class="btn" type="submit">Salva dati</button></div>
           </form>
         </div>
         <div class="panel">
@@ -442,6 +463,7 @@
 
 <dialog id="dlg-evento-sala" aria-label="Organizzazione della Sala"></dialog>
 <dialog id="dlg-preventivo-affitto" aria-label="Prepara preventivo"></dialog>
+<dialog id="dlg-documento" aria-label="Documento da stampare"></dialog>
 
 <dialog id="dlg-copy">
   <div class="dlg">
@@ -600,6 +622,7 @@
     <div id="d-error"></div>
     <div class="dlg-foot">
       <button class="btn" type="button" id="d-lettera">Lettera di ringraziamento</button>
+      <button class="btn" type="button" id="d-ricevuta-doc">Prepara ricevuta</button>
       <div class="right"><button class="btn" type="button" data-close>Annulla</button><button class="btn primary" type="submit">Salva</button></div>
     </div>
   </form>
@@ -739,7 +762,7 @@
 <button id="nuova-versione" class="nuova-versione" type="button" hidden>✨ C'è una versione nuova dell'app: tocca per aggiornare</button>
 <div id="toast" class="toast" hidden></div>
 
-<script src="config.js?v=2026-11-01.105"></script>
-<script type="module" src="app.js?v=2026-11-01.105"></script>
+<script src="config.js?v=2026-11-01.106"></script>
+<script type="module" src="app.js?v=2026-11-01.106"></script>
 </body>
 </html>
