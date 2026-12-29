@@ -1,18 +1,19 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.105";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.105";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.105";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.106";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.106";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.106";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sembraRichiesta } from "./richieste.js?v=2026-11-01.105";
-import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.105";
-import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.105";
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.105";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.105";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.105";
-import { schedaEvento } from "./evento.js?v=2026-11-01.105";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.106";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.106";
+import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.106";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.106";
+import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.106";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.106";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.106";
+import { schedaEvento } from "./evento.js?v=2026-11-01.106";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.105";
+const VERSIONE = "2026-11-01.106";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -75,6 +76,7 @@ const MENU = [
 const SUB_LABELS = { prenotazioni: "Elenco", richieste: "Richieste", sopralluoghi: "Sopralluoghi", comune: "Serate del Comune", schede: "Schede di richiesta", cinema: "Programmazione", sas: "Richieste al SAS", c1: "Incassi C1", stats: "Statistiche", bilancio: "Bilancio (prima nota)", donazioni: "Donazioni", economia: "Spese e tariffe", resoconto: "Resoconto del mese", turni: "Turni", volontari: "Volontari" };
 const canSee = (k) => (S.postazione ? k === "cassa" : k === "cassa" ? S.canCassa : VIEWS[k].roles.includes(S.role));
 const apriPreventivo = creaPreventivi({ getState: () => S, calcolaTariffa, esc, iso, fmtDay });
+const documenti = creaDocumenti({ getState: () => S, calcolaTariffa, esc, iso });
 const sb = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { flowType: "pkce" } });
 const gruppi = creaGruppi({client: () => sb, getState: () => S, contatti: () => contattiSala(), esc, onChange: () => loadAll(), toast});
 const eventiSala = creaEventiSala({ client: () => sb, getState: () => S, esc, onChange: () => loadAll(), openCopyText,
@@ -704,6 +706,7 @@ function renderEvento() {
     const action = button.dataset.eventAction;
     if (["edit", "payment"].includes(action) && S.canWrite) { openBooking(b); if (action === "payment") $("#b-incassato").focus(); }
     else if (action === "quote" && S.canWrite) apriPreventivo(b);
+    else if (action === "confirm-letter" && S.canWrite) documenti.conferma(b);
     else if (action === "document" && S.canWrite) { const s = schedaDi(b); if (s) apriScheda(s.id); }
     else if (action === "send-document" && S.canWrite) inviaScheda(b.id, schedaDi(b)?.id);
     else if (action === "organizzazione" && S.canWrite) { const host = $("#evento-sala-panel"), pulsante = host?.querySelector('[data-es="modifica"]'); if (pulsante) pulsante.click(); else host?.scrollIntoView({ behavior: "smooth" }); }
@@ -806,6 +809,7 @@ function renderEconomy() {
   for (const k of ["galleria", "platea", "tutta", "iva", "biglietteria", "tappeto", "commerciale"]) fill("#r-" + k, S.tariffe[k]);
   if (document.activeElement !== $("#r-iva-supp")) $("#r-iva-supp").checked = !!S.tariffe.iva_supplementi;
   fill("#r-biglietto", S.prezzoBiglietto);
+  for (const [k, v] of Object.entries(datiDocumenti(S.tariffe.documenti))) fill("#do-set-" + k, v);
   renderTariffeCosti();
   $("#r-avviso").innerHTML = S.tariffeDb ? "" : `<div class="warn">Per salvare le tariffe esegui in Supabase lo script <b>013_tariffe.sql</b>. Intanto l'app usa le tariffe 2026.</div>`;
 }
@@ -2520,6 +2524,10 @@ $("#d-lettera").onclick = () => {
     "", "Con riconoscenza,", (S.me.nome || "").split(" ")[0] ? `${S.me.nome}\nSala San Tommaso Moro` : "Sala San Tommaso Moro",
   ].join("\n"));
 };
+$("#d-ricevuta-doc").onclick = () => {
+  const d = S.editingDon, anno = String(S.dnYear === "tutti" ? d.ultima.slice(0, 4) : S.dnYear);
+  documenti.ricevuta({ ...d, nome: $("#d-nome").value.trim() || d.nome, indirizzo: $("#d-indirizzo").value.trim() }, anno);
+};
 $("#dn-export").onclick = () => {
   const ds = donatoriDa(S.primaNota).sort((a, b) => b.totale - a.totale);
   const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
@@ -3017,8 +3025,19 @@ $("#expense-form").addEventListener("submit", async (e) => {
 $("#rates-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const r = { prezzo_biglietto: $("#r-biglietto").value === "" ? null : Number($("#r-biglietto").value) };
-  if (S.tariffeDb) r.tariffe = { ...Object.fromEntries(["galleria", "platea", "tutta", "iva", "biglietteria", "tappeto", "commerciale"].map((k) => [k, Number($("#r-" + k).value) || 0])), iva_supplementi: $("#r-iva-supp").checked, costi_annui: S.tariffe.costi_annui ?? null, giornate_annue: S.tariffe.giornate_annue ?? null };
+  if (S.tariffeDb) r.tariffe = { ...S.tariffe, ...Object.fromEntries(["galleria", "platea", "tutta", "iva", "biglietteria", "tappeto", "commerciale"].map((k) => [k, Number($("#r-" + k).value) || 0])), iva_supplementi: $("#r-iva-supp").checked, costi_annui: S.tariffe.costi_annui ?? null, giornate_annue: S.tariffe.giornate_annue ?? null };
   try { await run(sb.from("settings").update(r).eq("id", 1), "Tariffe salvate"); } catch (x) { toast(errText(x)); }
+});
+
+$("#btn-tariffario").onclick = () => documenti.tariffario();
+// intestazione, IBAN e condizioni dei documenti: nelle impostazioni, mai nel codice (il repository è pubblico)
+$("#documenti-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const dati = Object.fromEntries(Object.keys(datiDocumenti()).map((k) => { const v = $("#do-set-" + k).value.trim(); return [k, CAMPI_NUMERO.includes(k) && v !== "" ? Number(v) : v]; }));
+  const errore = dati.iban && !ibanValido(dati.iban) ? "L'IBAN non è valido: controlla le cifre." : CAMPI_NUMERO.some((k) => dati[k] !== "" && !(dati[k] >= 0)) || dati.acconto > 100 ? "Controlla i numeri: non possono essere negativi e l'acconto non può superare il 100%." : !S.tariffeDb ? "Per salvare serve lo script 013_tariffe.sql." : "";
+  $("#do-set-error").innerHTML = errore ? `<div class="warn">${esc(errore)}</div>` : "";
+  if (errore) return;
+  try { await run(sb.from("settings").update({ tariffe: { ...S.tariffe, documenti: dati } }).eq("id", 1), "Dati per i documenti salvati"); } catch (x) { toast(errText(x)); }
 });
 
 /* ---------- esportazione (backup) ---------- */

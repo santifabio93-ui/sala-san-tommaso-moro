@@ -256,6 +256,16 @@ ed esigenze. I dati mai compilati sono indicati come mancanti; per integrazioni
 o modifiche si contatta il gestore. Non vengono riaperte richieste approvate.
 Questo aggiornamento dell’interfaccia non richiede nuove migrazioni SQL.
 
+## Tariffario, lettera di conferma e ricevuta di donazione
+
+Tre documenti da stampare o salvare in PDF, con anteprima; non scrivono nel database e non inviano email.
+- **Economia → Spese e tariffe → Stampa tariffario**: usa le tariffe salvate.
+- **Scheda evento → Lettera di conferma**: destinatario, orari e importo dalla prenotazione, acconto e disdetta se indicati.
+- **Economia → Donazioni → (donatore) → Prepara ricevuta**: una ricevuta per versamento. Numero e codice fiscale non si salvano.
+
+IBAN, firma e condizioni abituali si inseriscono in **Dati per i documenti** (stessa pagina delle tariffe) e restano
+in `settings.tariffe.documenti`: li legge chi vede le tariffe, li cambia solo l'amministratore. Non servono script SQL.
+
 ## Preventivo per chi chiede la sala
 
 Nella **Scheda evento → Prepara preventivo**, oppure in **Affitti → Richieste →

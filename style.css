@@ -854,7 +854,14 @@ nav.tabs { position: relative }
 .quote-document .quote-lines { white-space: pre-wrap }
 .quote-document .quote-small, .quote-document footer { font-size: .8rem; color: #555 }
 .quote-document footer { margin-top: 24px; border-top: 1px solid #d9e0e4; padding-top: 12px }
-@media (max-width: 600px) { .quote-document { padding: 14px } .quote-document h1 { font-size: 1.3rem } #dlg-preventivo-affitto .dlg-foot { flex-wrap: wrap } }
+.quote-document .doc-logo { display: block; width: 120px; height: auto }
+.quote-document .doc-sub { font-weight: 400; font-size: 1rem }
+.quote-document .doc-campi td { border: 1px solid #b9c2c8; height: 34px }
+.quote-document .doc-campi td:last-child { text-align: left; white-space: normal }
+.quote-document .doc-firma { width: min(100%, 340px); margin: 20px 0 0 auto; text-align: center }
+.quote-document .doc-riga { border-bottom: 1px solid #333; height: 34px }
+.quote-document .doc-accetta { border-top: 2px dashed #b9c2c8; margin-top: 24px }
+@media (max-width: 600px) { .quote-document { padding: 14px } .quote-document h1 { font-size: 1.3rem } #dlg-preventivo-affitto .dlg-foot, #dlg-documento .dlg-foot { flex-wrap: wrap } }
 
 /* Organizzazione degli eventi della Sala e sezioni riservate all’ospite */
 #dlg-evento-sala{width:min(900px,calc(100vw - 32px));max-height:90vh;overflow:auto;padding:24px;box-sizing:border-box}#dlg-evento-sala .fields{display:flex;flex-wrap:wrap;gap:16px}#dlg-evento-sala .field{width:100%;min-width:0}#dlg-evento-sala .field.h{width:calc(50% - 8px)}#dlg-evento-sala textarea{min-height:90px}.es-panel details,.es-sezione{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px}.es-delega{display:block;margin:12px 0}.es-dati{margin:12px 0}.es-dati>div{display:grid;grid-template-columns:minmax(130px,1fr) 2fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}.es-dati dt{font-weight:600}.es-dati dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.es-testo{white-space:pre-wrap}.es-errore{color:#b42318}#dlg-evento-sala .fields[hidden]{display:none}@media(max-width:600px){#dlg-evento-sala{padding:16px}#dlg-evento-sala .field.h{width:100%}.es-dati>div{grid-template-columns:1fr;gap:4px}}
