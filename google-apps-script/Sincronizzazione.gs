@@ -60,7 +60,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-12-29.1"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
+const VERSIONE_SCRIPT = "2026-12-29.2"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;
@@ -1393,7 +1393,8 @@ function leggiSas(cfg) {
       link: "https://mail.google.com/mail/?authuser=" + encodeURIComponent(account) + "#all/" + msg.threadId,
     };
   }).filter(Boolean);
-  for (let i = 0; i < messaggi.length; i += 20) rpc(cfg, "sync_sas_push", { p_messaggi: messaggi.slice(i, i + 20) });
+  // anche senza email nuove: segna che la lettura è avvenuta
+  for (let i = 0; i === 0 || i < messaggi.length; i += 20) rpc(cfg, "sync_sas_push", { p_messaggi: messaggi.slice(i, i + 20) });
   // memoria degli ultimi 500 id consegnati (solo dopo l'invio riuscito) e di quelli lasciati perdere dopo 3 tentativi
   saltati.forEach((id) => delete falliti[id]);
   mem.setProperty("SAS_FALLITI", JSON.stringify(falliti));
@@ -1596,10 +1597,13 @@ function leggiFatture(cfg, tutte) {
     return Object.assign({ file_id: f.getId(), file_nome: f.getName(), link: f.getUrl() }, dati);
   });
   const firma = presenti.slice().sort().join(",");
-  if (!fatture.length && mem.getProperty("FATTURE_PRESENTI") === firma) return;
+  // senza novità si segna comunque la lettura, ogni 6 ore: altrimenti in Stato sembra ferma
+  const recente = Date.now() - Number(mem.getProperty("FATTURE_SEGNATA") || 0) < 6 * 3600e3;
+  if (!fatture.length && mem.getProperty("FATTURE_PRESENTI") === firma && recente) return;
   const esito = rpc(cfg, "sync_fatture_push", { p_fatture: fatture, p_presenti: presenti });
   mem.setProperty("FATTURE_VISTE", JSON.stringify(nuoveViste));
   mem.setProperty("FATTURE_PRESENTI", firma);
+  mem.setProperty("FATTURE_SEGNATA", String(Date.now()));
   Logger.log("Fatture dei film: " + presenti.length + " PDF nelle cartelle, lette " + fatture.length + (daLeggere.length > 20 ? " (altre " + (daLeggere.length - 20) + " al prossimo giro)" : "") + " → " + JSON.stringify(esito));
   fatture.filter((x) => !x.totale).forEach((x) => Logger.log("  ATTENZIONE: in «" + x.file_nome + "» non trovo il totale: non sembra una fattura elettronica"));
 }
