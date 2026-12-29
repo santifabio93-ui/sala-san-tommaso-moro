@@ -79,9 +79,9 @@ export function creaPreparazione({ client,getState,helpers,esc,onChange,toast })
   const referente = S.canWrite && !proiezione ? r?.interni?.referente_interno || e.referente : '';
   return `<article class="panel sala-evento" data-oggi-evento="${p.chiave}"><div class="section-head"><span class="eyebrow">${proiezione ? esc(e.ora) + ' · Cinema' : e.giornata_intera ? 'Tutta la giornata' : esc(e.inizio + '–' + e.fine)}</span>${statoHTML(p.tono,p.testo)}</div><h3>${esc(titolo)}</h3>
    ${referente ? `<p class="hint">Referente: ${esc(referente)}</p>` : ''}
-   <div class="prep-semafori">${p.voci.map(v => `<span title="${esc(v.titolo + ': ' + v.testo)}">${statoHTML(v.tono,v.titolo + ' · ' + (v.manuale ? v.testo : ({verde:'OK',giallo:'Da completare',rosso:'Problema',ignoto:'Da verificare',neutro:'Non prevista'})[v.tono]))}</span>`).join('')}</div>
+   ${p.aperte.length ? `<div class="prep-semafori">${p.aperte.map(v => statoHTML(v.tono,v.titolo + ' · ' + v.testo + (v.responsabile ? ' · ' + v.responsabile : ''))).join('')}</div>` : ''}
+   ${p.voci.length > p.aperte.length ? `<p class="hint">A posto: ${esc(p.voci.filter(v => !p.aperte.includes(v)).map(v => v.titolo).join(', '))}</p>` : ''}
    ${persone.length ? `<div class="sala-persone">${persone.map(t => `<p><b>${esc(t.label)}</b> <span class="hint">${esc(t.inizio)}–${esc(t.fine)}</span><br>${t.persone.length ? t.persone.map(s => esc(s.nome)).join(' · ') : '<span class="hint">Nessuno ancora assegnato</span>'}</p>`).join('')}</div>` : ''}
-   ${p.aperte.length ? `<p class="sala-manca"><b>Da preparare:</b> ${esc(p.aperte.slice(0,3).map(v => v.titolo + ': ' + v.testo + (v.responsabile ? ' · ' + v.responsabile : '')).join(', '))}${p.aperte.length > 3 ? '…' : ''}</p>` : ''}
    <div class="actions"><a class="btn${proiezione ? '' : ' primary'}" href="${proiezione ? '#cinema' : '#evento/' + e.id}">${proiezione ? 'Apri cinema' : 'Apri scheda evento'}</a>${proiezione ? `<button class="btn primary" type="button" data-prep-apri="${p.chiave}">Preparazione</button>` : `<a class="btn" href="#turni/${e.id}">Turni</a>`}${S.canWrite && (!proiezione || S.staff) ? `<button class="btn danger" type="button" data-oggi-elimina="${p.chiave}">Elimina</button>` : ''}</div></article>`;
  }
  async function elimina(e) {

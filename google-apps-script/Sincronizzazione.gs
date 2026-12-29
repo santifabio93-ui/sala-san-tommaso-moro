@@ -60,7 +60,7 @@
  * Poi esegui una volta la funzione "installa": chiede i permessi e attiva il controllo ogni 15 minuti.
  */
 
-const VERSIONE_SCRIPT = "2026-12-15.2"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
+const VERSIONE_SCRIPT = "2026-12-29.1"; // compare nel log e nell'app; con «+aggiorna» si confronta con quella su GitHub
 const FUSO = "Europe/Rome";
 const GIORNI_INDIETRO = 60;
 const GIORNI_AVANTI = 400;
@@ -1514,7 +1514,8 @@ function leggiRubrica(cfg, mem, primaVolta) {
     const p = persone[k], conv = Object.keys(p.conv).map((l) => p.conv[l]).sort((a, b) => (a.data < b.data ? 1 : -1)).slice(0, 12);
     delete p.conv; p.conversazioni = conv; return p;
   });
-  for (let i = 0; i < items.length; i += 100) rpc(cfg, "sync_rubrica_push", { p_items: items.slice(i, i + 100) });
+  // si manda anche un elenco vuoto: segna che la lettura è avvenuta, altrimenti dopo tre giorni senza email inviate l'app direbbe che lo script è fermo
+  for (let i = 0; i === 0 || i < items.length; i += 100) rpc(cfg, "sync_rubrica_push", { p_items: items.slice(i, i + 100) });
   if (primaVolta) {
     if (lista.nextPageToken) mem.setProperty("RUBRICA_PAGINA", lista.nextPageToken);
     else { mem.deleteProperty("RUBRICA_PAGINA"); mem.setProperty("RUBRICA_FINE", "1"); }

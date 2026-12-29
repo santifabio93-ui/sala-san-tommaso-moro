@@ -2,7 +2,7 @@
 import concurrent.futures
 import csv
 import io
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -1967,6 +1967,45 @@ class Regression(unittest.TestCase):
             expect(page.locator('#avviso-script')).to_be_hidden()
         finally:
             ok(api('/rest/v1/settings?id=eq.1', 'PATCH', prima, service=True))
+
+    def test_richieste_messe_da_parte_e_scartate_insieme(self):
+        nomi = [('info@filmclub-prova.test', 'Nuovo film', 'Copie e materiali'), ('anna@example.test', 'Richiesta disponibilità sala ' + uuid4().hex[:6], 'Vorremmo la sala. ' + 'x' * 300)]
+        righe = [ok(api('/rest/v1/richieste', 'POST', {'account': 'prova', 'thread_id': uuid4().hex, 'mittente': m, 'mittente_email': m,
+                 'oggetto': o, 'testo': t}, service=True))[0] for m, o, t in nomi]
+        try:
+            page = self.login()
+            page.goto('http://127.0.0.1:8765/#richieste')
+            expect(page.locator('#requests > .blist')).to_contain_text(nomi[1][1])
+            expect(page.locator('#requests > .blist')).not_to_contain_text('Nuovo film')
+            page.locator('.req-altre > summary').click()
+            expect(page.locator('.req-altre')).to_contain_text('Nuovo film')
+            page.locator('#req-scarta-altre').click()
+            expect(page.locator('.req-altre')).to_have_count(0)
+            stati = {r['id']: r['stato'] for r in ok(api('/rest/v1/richieste?account=eq.prova', service=True))}
+            self.assertEqual([stati[r['id']] for r in righe], ['scartata', 'nuova'])
+        finally:
+            ok(api('/rest/v1/richieste?account=eq.prova', 'DELETE', service=True))
+
+    def test_pagina_aperta_a_lungo_nuovo_giorno_e_testo_non_perso(self):
+        page = self.context.new_page()
+        page.clock.install()
+        page.goto('http://127.0.0.1:8765/')
+        page.locator('.login-pw summary').click()
+        page.locator('#login-email').fill(self.users['admin']['email'])
+        page.locator('#login-password').fill(PASSWORD)
+        page.locator('#login-pw button[type=submit]').click()
+        expect(page.locator('#view-oggi')).to_be_visible(timeout=20000)
+        page.goto('http://127.0.0.1:8765/#serata')
+        campo = page.get_by_label('Altro che manca')
+        campo.fill('Lampadine')
+        page.clock.run_for(61000)
+        page.wait_for_timeout(1500)
+        expect(campo).to_have_value('Lampadine')
+        page.goto('http://127.0.0.1:8765/#oggi')
+        prima = page.locator('.sala-oggi-header .eyebrow').inner_text()
+        page.clock.set_system_time(datetime.now() + timedelta(days=1))
+        page.locator('#oggi-aggiorna').click()
+        expect(page.locator('.sala-oggi-header .eyebrow')).not_to_have_text(prima)
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
