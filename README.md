@@ -894,6 +894,12 @@ i referenti visibili al proprio ruolo, gli iscritti ai turni e i promemoria.
 I totali economici restano nella sezione Economia. I link diretti alle altre
 pagine e la vista del Parroco e della postazione cassa mantengono il proprio accesso.
 
+**Da fare** mostra prima i problemi, le scadenze entro tre giorni e le richieste a cui rispondere; il resto è in «Quando hai tempo».
+Le voci dello stesso tipo (schede mancanti, noleggi da registrare, incassi, differenze con il calendario) diventano una riga sola.
+In **Affitti → Richieste**, circolari ACEC, newsletter ed email dei distributori sono messe da parte in fondo alla pagina
+(regole in `richieste.js`): non contano nel numero rosso e si scartano tutte insieme.
+Rubrica, Sito web, Persone e Stato si trovano nel menu **Altro**.
+
 In ogni **scheda evento** c’è la preparazione: conferma della prenotazione,
 scheda di richiesta o informazioni interne della Sala e copertura dei turni
 si ricavano dai dati già presenti. Tecnico, apertura e chiavi, allestimento e
