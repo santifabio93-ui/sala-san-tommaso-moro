@@ -1,12 +1,12 @@
-import { riepilogoDanza } from "./danza.js?v=2026-11-01.104";
+import { riepilogoDanza } from "./danza.js?v=2026-11-01.105";
 // Scheda unica di una prenotazione: usa soltanto i dati già caricati e i permessi della vista.
 export function schedaEvento(S, b, h) {
-  const { esc, money, fmtDay, orario, coverage, turni, signupsFor, schedaDi, siaeStato, residuo, isRecurring } = h;
+  const { esc, money, fmtDay, orario, coverage, turni, signupsFor, schedaDi, siaeStato, residuo, isRecurring, delCinema } = h;
   const staff = S.canWrite, cancellato = b.stato === 'annullata';
   const schedeDisponibili = !S.loadErr?.schede;
   const s = staff && schedeDisponibili ? schedaDi(b) : null, d = s?.dati || {};
   const c = coverage(b), mancanti = Math.max(0, c.need - c.have);
-  const nonRichiesta = b.della_sala || isRecurring(b) || /cinema|proiezion|cineforum/i.test((b.tipo || '') + ' ' + b.titolo);
+  const nonRichiesta = b.della_sala || isRecurring(b) || delCinema(b);
   const azioni = [];
   const button = (action, text, primary = false) => `<button class="btn${primary ? ' primary' : ''}" type="button" data-event-action="${action}">${esc(text)}</button>`;
   const badge = (text, tipo = 'annullata') => `<span class="pill ${tipo}">${esc(text)}</span>`;

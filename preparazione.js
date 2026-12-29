@@ -9,13 +9,12 @@ export function analizzaPreparazione(S, e, h) {
  const add = (id, titolo, tono, testo, href) => voci.push({ id, titolo, tono, testo, href });
  const sconosciuto = (id, titolo, href) => add(id, titolo, 'ignoto', 'Dati non disponibili', href);
  const link = proiezione ? '#cinema' : '#evento/' + e.id;
+ const supporto = f => S.loadErr?.films || !f ? sconosciuto('informazioni', 'Supporto e prova', '#cinema') : add('informazioni', 'Supporto e prova', f.prova_esito === 'problemi' ? 'rosso' : f.acquisizione === 'disponibile' && f.prova_esito === 'ok' && f.provato_il ? 'verde' : 'giallo',
+   f.prova_esito === 'problemi' ? 'Problemi nella prova di proiezione' : f.acquisizione !== 'disponibile' ? 'Supporto da procurare o in arrivo' : !f.provato_il || f.prova_esito !== 'ok' ? 'Prova di proiezione da completare' : 'Supporto disponibile e prova riuscita', '#cinema');
  if (proiezione) {
   if(S.loadErr?.proiezioni)sconosciuto('conferma','Programmazione','#cinema');
   else add('conferma', 'Programmazione', 'verde', 'Proiezione in programma', '#cinema');
-  const f = S.films.find(f => f.id === e.film_id);
-  if (S.loadErr?.films || !f) sconosciuto('informazioni', 'Supporto e prova', '#cinema');
-  else add('informazioni', 'Supporto e prova', f.prova_esito === 'problemi' ? 'rosso' : f.acquisizione === 'disponibile' && f.prova_esito === 'ok' && f.provato_il ? 'verde' : 'giallo',
-   f.prova_esito === 'problemi' ? 'Problemi nella prova di proiezione' : f.acquisizione !== 'disponibile' ? 'Supporto da procurare o in arrivo' : !f.provato_il || f.prova_esito !== 'ok' ? 'Prova di proiezione da completare' : 'Supporto disponibile e prova riuscita', '#cinema');
+  supporto(S.films.find(f => f.id === e.film_id));
  } else {
   if (S.loadErr?.bookings) sconosciuto('conferma', 'Conferma evento', link);
   else add('conferma', 'Conferma evento', e.stato === 'confermata' ? 'verde' : e.stato === 'annullata' ? 'rosso' : 'giallo', e.stato === 'confermata' ? 'Evento confermato' : e.stato === 'annullata' ? 'Evento annullato' : 'Prenotazione ancora in opzione', link);
@@ -28,7 +27,8 @@ export function analizzaPreparazione(S, e, h) {
    } else if (S.loadErr?.schede) sconosciuto('informazioni', 'Scheda di richiesta', link);
    else if (s) add('informazioni', 'Scheda di richiesta', s.stato === 'respinta' || s.sicurezza === 'non_compatibile' ? 'rosso' : ['approvata','non_serve'].includes(s.stato) ? 'verde' : 'giallo',
     ({approvata:'Scheda approvata',non_serve:'Scheda non richiesta',compilata:'Risposte da verificare',respinta:'Risposte da correggere',inviata:'In attesa di compilazione',aperta:'In attesa di compilazione',da_inviare:'Scheda da inviare'})[s.stato] || 'Scheda da verificare', link);
-   else if (h.isRecurring(e) || /cinema|proiezion|cineforum/i.test((e.tipo || '') + ' ' + e.titolo)) add('informazioni','Scheda di richiesta','neutro','Non prevista per questo tipo di evento',link);
+   else if (h.filmDi(e)) supporto(h.filmDi(e).film); // evento del calendario che è un film in programmazione
+   else if (h.isRecurring(e) || h.delCinema(e)) add('informazioni','Scheda di richiesta','neutro','Non prevista per questo tipo di evento',link);
    else add('informazioni','Scheda di richiesta','giallo','Scheda da richiedere',link);
   }
   if (S.loadErr?.signups || S.loadErr?.bookings) sconosciuto('turni','Volontari','#turni/' + e.id);
@@ -59,10 +59,10 @@ export function creaPreparazione({ client,getState,helpers,esc,onChange,toast })
  function pannello(e) {
   const S = getState(), p = analizza(e), annullato = e.stato === 'annullata';
   const apriDati = v => {
-   if(e.film_id || v.id === 'turni')return `<a class="btn sm ghost" href="${v.href}">${e.film_id ? 'Apri cinema' : 'Apri turni'}</a>`;
+   if(e.film_id || v.id === 'turni' || v.href === '#cinema')return `<a class="btn sm ghost" href="${v.href}">${v.href === '#cinema' || e.film_id ? 'Apri cinema' : 'Apri turni'}</a>`;
    if(!S.canWrite || annullato || v.tono === 'ignoto')return '';
    const s = helpers.schedaDi(e);
-   const azione = v.id === 'conferma' ? 'edit' : e.della_sala ? 'organizzazione' : s ? 'document' : helpers.isRecurring(e) || /cinema|proiezion|cineforum/i.test((e.tipo || '') + ' ' + e.titolo) ? 'documenti' : 'send-document';
+   const azione = v.id === 'conferma' ? 'edit' : e.della_sala ? 'organizzazione' : s ? 'document' : helpers.isRecurring(e) || helpers.delCinema(e) ? 'documenti' : 'send-document';
    return `<button class="btn sm ghost" type="button" data-event-action="${azione}">${v.id === 'conferma' ? 'Rivedi evento' : e.della_sala ? 'Apri organizzazione' : s ? 'Apri scheda' : azione === 'documenti' ? 'Vedi dettagli' : 'Prepara scheda'}</button>`;
   };
   return `<section class="panel prep-panel" id="evento-preparazione" aria-labelledby="prep-title"><div class="section-head"><h3 id="prep-title">Preparazione evento</h3>${statoHTML(p.tono,annullato ? 'Evento annullato' : p.testo)}</div>

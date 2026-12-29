@@ -17,7 +17,7 @@ Non c'è un server da tenere acceso: GitHub, Supabase e Google funzionano da sol
 
 ### I file del codice
 - `index.html`, `style.css`, `app.js`: l'app (in `app.js` ogni pagina ha un blocco che inizia con `/* ---------- nome ---------- */`).
-- `badge.js`, `sas-email.js`, `sito.js`, `richieste.js`, `promemoria.js`: pezzi separati (badge dei volontari, lettura delle email del SAS, controllo del sito, quali email sono richieste, elenco «Da fare»).
+- `badge.js`, `sas-email.js`, `sito.js`, `richieste.js`, `promemoria.js`, `film-evento.js`: pezzi separati (badge dei volontari, lettura delle email del SAS, controllo del sito, quali email sono richieste, elenco «Da fare», eventi che sono film).
 - `modulo/`: le pagine dei link (`turni`, `pulizie`, `conta`, `compila`, `social`) e la scheda stampabile.
 - `supabase/`: gli script del database, numerati. Si eseguono **in ordine** e si possono rieseguire: da `048` in poi li esegue da solo il workflow *Aggiorna il database* quando entrano in `main` (README, «Aggiornamenti automatici e battito»); a mano nel SQL Editor solo i facoltativi.
 - `google-apps-script/`: lo script Google (`Sincronizzazione.gs`) e i suoi permessi (`appsscript.json`).

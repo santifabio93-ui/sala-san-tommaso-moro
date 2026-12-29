@@ -1,17 +1,18 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.104";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.104";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.104";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.105";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.105";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.105";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sembraRichiesta } from "./richieste.js?v=2026-11-01.104";
-import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.104";
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.104";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.104";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.104";
-import { schedaEvento } from "./evento.js?v=2026-11-01.104";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.105";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.105";
+import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.105";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.105";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.105";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.105";
+import { schedaEvento } from "./evento.js?v=2026-11-01.105";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.104";
+const VERSIONE = "2026-11-01.105";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -97,7 +98,7 @@ const S = {
   editing: null, editingExp: null, draftTurni: [], shiftFilter: "prossimi", openSignup: null,
 };
 
-const preparazione = creaPreparazione({ client: () => sb, getState: () => S, helpers: { schedaDi: b => schedaDi(b), isRecurring: b => isRecurring(b), coverage: b => coverage(b), turni: b => turni(b), signupsFor: (b,t) => signupsFor(b,t), siaeStato: (d,s) => siaeStato(d,s) }, esc, onChange: () => loadAll(), toast });
+const preparazione = creaPreparazione({ client: () => sb, getState: () => S, helpers: { schedaDi: b => schedaDi(b), isRecurring: b => isRecurring(b), filmDi: b => filmDi(b), delCinema: b => delCinema(b), coverage: b => coverage(b), turni: b => turni(b), signupsFor: (b,t) => signupsFor(b,t), siaeStato: (d,s) => siaeStato(d,s) }, esc, onChange: () => loadAll(), toast });
 
 function show(screen) {
   for (const id of ["loading", "login", "pending", "setup"]) $("#screen-" + id).hidden = id !== screen;
@@ -693,7 +694,7 @@ function renderEvento() {
     if (errore) $("#evento-riprova").onclick = () => loadAll();
     return;
   }
-  root.innerHTML = schedaEvento(S, b, { esc, money, fmtDay, orario, coverage, turni, signupsFor, schedaDi, siaeStato, residuo, isRecurring });
+  root.innerHTML = schedaEvento(S, b, { esc, money, fmtDay, orario, coverage, turni, signupsFor, schedaDi, siaeStato, residuo, isRecurring, delCinema });
   root.querySelector(".evento-header").insertAdjacentHTML("afterend", preparazione.pannello(b));
   preparazione.collega(root);
   if (S.canWrite && b.della_sala && b.stato !== "annullata") {
@@ -1144,6 +1145,15 @@ function renderShifts() {
   }
   el.innerHTML = `${S.turniEvento ? `<p><a href="#evento/${esc(S.turniEvento)}">← Scheda evento</a> · <a href="#turni">Tutti i turni</a></p>` : ""}<div class="shift-list">${list.map(shiftEvent).join("")}</div>`;
   el.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openBooking(S.bookings.find((x) => x.id === b.dataset.edit))));
+  el.querySelectorAll("[data-conferma]").forEach((x) => (x.onclick = async () => {
+    const b = S.bookings.find((y) => y.id === x.dataset.conferma);
+    // un altro evento già confermato alla stessa ora: si decide dalla prenotazione, non con un tocco
+    if (conflicts(b.data, b.inizio, b.fine, b.id).some((y) => y.stato === "confermata")) { openBooking(b); toast("C'è già un evento confermato in quell'orario: controlla prima di confermare"); return; }
+    x.disabled = true;
+    // evento del calendario: da qui in avanti vale la versione dell'app, come cambiando lo stato a mano
+    try { await run(sb.from("bookings").update({ stato: "confermata", ...(fromCalendar(b) ? { fissato_app: true } : {}) }).eq("id", b.id).eq("stato", "opzione"), "Evento confermato: ora i volontari lo vedono"); }
+    catch (e) { x.disabled = false; toast(errText(e)); }
+  }));
   el.querySelectorAll("[data-wa]").forEach((b) => (b.onclick = () => openCopy(S.bookings.find((x) => x.id === b.dataset.wa))));
   el.querySelectorAll("[data-cal]").forEach((x) => (x.onclick = () => { const [bid, sid] = x.dataset.cal.split("|"), b = S.bookings.find((y) => y.id === bid); turnoCal(b, turni(b).find((t) => t.id === sid)); }));
   el.querySelectorAll("[data-join]").forEach((b) => (b.onclick = async () => {
@@ -1226,6 +1236,7 @@ function shiftEvent(b) {
         ${S.canWrite && b.data >= TODAY && senzaAddettoAntincendio(b) ? `<span class="pill dapagare">🧯 Nessun addetto antincendio</span>` : ""}
         <button class="btn sm" type="button" data-wa="${esc(b.id)}">Testo per WhatsApp</button>
         ${canSee("evento") ? `<a class="btn sm" href="#evento/${esc(b.id)}">Scheda evento</a>` : ""}${S.canWrite ? `<button class="btn sm" type="button" data-edit="${esc(b.id)}">Modifica turni</button>` : ""}</div></header>
+    ${S.canWrite && b.stato === "opzione" && b.data >= TODAY ? `<div class="turni-opzione"><span><b>In opzione: i volontari non lo vedono</b> nel loro link finché non è confermato.</span><button class="btn sm primary" type="button" data-conferma="${esc(b.id)}">Conferma evento</button></div>` : ""}
     ${slots}
   </article>`;
 }
@@ -2010,7 +2021,9 @@ const linkScheda = (s) => new URL("modulo/compila.html?t=" + s.token + "&v=" + V
 const schedaDi = (b) => S.schede.filter((s) => s.booking_id === b.id || s.id === b.scheda_parrocchia_id).sort((a, c) => c.creato.localeCompare(a.creato))[0];
 const schedeDaVerificare = () => S.schede.filter((s) => s.stato === "compilata").length;
 // eventi per cui di solito serve la scheda: in arrivo, non ricorrenti, non del cinema della sala
-const serveScheda = (b) => active(b) && !b.della_sala && b.data >= TODAY && giorniA(b.data) <= 120 && !isRecurring(b) && !/cinema|proiezion|cineforum/i.test((b.tipo || "") + " " + b.titolo);
+const filmDi = (b) => filmDellEvento(b, S.proiezioni, S.films.filter(isFilm));
+const delCinema = (b) => NOME_CINEMA.test((b.tipo || "") + " " + b.titolo) || !!filmDi(b);
+const serveScheda = (b) => active(b) && !b.della_sala && b.data >= TODAY && giorniA(b.data) <= 120 && !isRecurring(b) && !delCinema(b);
 const STATI_SCHEDA = { da_inviare: "Da inviare", inviata: "Inviata", aperta: "Aperta", compilata: "Da verificare", approvata: "Approvata", respinta: "Da correggere", non_serve: "Non serve" };
 function pillScheda(b) {
   const s = schedaDi(b);
@@ -4725,7 +4738,7 @@ function coseDiOggi() {
   if (bozze.length) add("info", `${bozze.length} ${bozze.length === 1 ? "film da chiedere" : "film da chiedere"} al SAS: prepara l'email`, "#sas");
   attesa.filter((r) => !propostaSas(r) && r.inviata_il && r.inviata_il.slice(0, 10) <= tra(-7)).forEach((r) => add("info", `Nessuna risposta dal SAS su «${r.titolo}» da più di una settimana: sollecita?`, "#sas"));
   // turni
-  S.bookings.filter((b) => active(b) && b.data >= TODAY && b.data <= tra(7)).sort(byWhen).forEach((b) => { const c = coverage(b); if (c.need > c.have) add(b.data <= tra(2) ? "ko" : "warn", `Mancano ${c.need - c.have} ${c.need - c.have === 1 ? "persona" : "persone"} nei turni di ${b.titolo} (${fmtShort(b.data)})`, "#turni", { entro: b.data, quando: quando(b.data) }); });
+  S.bookings.filter((b) => active(b) && b.data >= TODAY && b.data <= tra(7)).sort(byWhen).forEach((b) => { const c = coverage(b); if (c.need > c.have) add(b.data <= tra(2) ? "ko" : "warn", `Mancano ${c.need - c.have} ${c.need - c.have === 1 ? "persona" : "persone"} nei turni di ${b.titolo} (${fmtShort(b.data)})${b.stato === "opzione" ? ": è in opzione, i volontari non lo vedono" : ""}`, b.stato === "opzione" ? "#turni/" + b.id : "#turni", { entro: b.data, quando: quando(b.data) }); });
   S.bookings.filter((b) => active(b) && b.data >= TODAY && b.data <= tra(7) && senzaAddettoAntincendio(b)).sort(byWhen).forEach((b) => add(b.data <= tra(2) ? "ko" : "warn", `Nessun addetto antincendio nei turni di ${b.titolo} (${fmtShort(b.data)})`, "#turni", { entro: b.data, quando: quando(b.data) }));
   const senzaTurni = S.bookings.filter((b) => b.stato === "confermata" && b.data >= TODAY && b.data <= tra(14) && !turni(b).length);
   if (senzaTurni.length) add("warn", `${senzaTurni.length} ${senzaTurni.length === 1 ? "evento confermato senza turni" : "eventi confermati senza turni"} nei prossimi 14 giorni`, "#turni");
