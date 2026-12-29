@@ -1,15 +1,17 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.103";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.103";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.103";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.104";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.104";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.104";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.103";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.103";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.103";
-import { schedaEvento } from "./evento.js?v=2026-11-01.103";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.104";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.104";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.104";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.104";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.104";
+import { schedaEvento } from "./evento.js?v=2026-11-01.104";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.103";
+const VERSIONE = "2026-11-01.104";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -19,7 +21,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const hm = (t) => String(t || "").slice(0, 5);
-const TODAY = iso(new Date());
+let TODAY = iso(new Date()); // cambia da sola a mezzanotte: vedi aggiornaGiorno()
 const fmtDay = (s, opts) => parse(s).toLocaleDateString("it-IT", opts || { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const fmtShort = (s) => parse(s).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
 const MESI = Array.from({ length: 12 }, (_, i) => new Date(2026, i, 1).toLocaleDateString("it-IT", { month: "short" }).replace(".", ""));
@@ -67,7 +69,7 @@ if (!cfg.supabaseUrl || !cfg.supabaseAnonKey || cfg.supabaseUrl.includes("INSERI
 const MENU = [
   { k: "breve" }, { k: "oggi" }, { k: "calendario" }, { k: "serata" },
   { label: "Affitti", children: ["prenotazioni", "richieste", "sopralluoghi", "schede", "comune"] },
-  { label: "Cinema", children: ["cinema", "sas", "c1", "stats"] }, { k: "sito" }, { k: "rubrica" }, { label: "Turni", children: ["turni", "volontari"] }, { k: "cassa" }, { label: "Economia", children: ["resoconto", "bilancio", "donazioni", "economia"] }, { k: "utenti" }, { k: "stato" },
+  { label: "Cinema", children: ["cinema", "sas", "c1", "stats"] }, { label: "Turni", children: ["turni", "volontari"] }, { k: "cassa" }, { label: "Economia", children: ["resoconto", "bilancio", "donazioni", "economia"] }, { label: "Altro", children: ["rubrica", "sito", "utenti", "stato"] },
 ];
 const SUB_LABELS = { prenotazioni: "Elenco", richieste: "Richieste", sopralluoghi: "Sopralluoghi", comune: "Serate del Comune", schede: "Schede di richiesta", cinema: "Programmazione", sas: "Richieste al SAS", c1: "Incassi C1", stats: "Statistiche", bilancio: "Bilancio (prima nota)", donazioni: "Donazioni", economia: "Spese e tariffe", resoconto: "Resoconto del mese", turni: "Turni", volontari: "Volontari" };
 const canSee = (k) => (S.postazione ? k === "cassa" : k === "cassa" ? S.canCassa : VIEWS[k].roles.includes(S.role));
@@ -214,7 +216,25 @@ async function caricaPrimaNota() {
   }
 }
 
-async function loadAll() {
+// l'app resta aperta per giorni: a mezzanotte «oggi» deve andare avanti da solo
+function aggiornaGiorno() {
+  const ora = iso(new Date());
+  if (ora === TODAY) return;
+  if (S.selected === TODAY) { S.selected = ora; S.month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); }
+  if (S.serataData && S.serataData < ora) S.serataData = null;
+  TODAY = ora;
+}
+// chi sta scrivendo in un campo della pagina non deve perdere il testo quando i dati si ricaricano da soli
+let bozza = null;
+document.addEventListener("input", (e) => { if (e.target.matches("main textarea, main input:not([type=search]):not([type=checkbox]):not([type=radio]):not([type=file])")) bozza = { el: e.target, quando: Date.now() }; });
+document.addEventListener("submit", () => { bozza = null; }, true);
+const staScrivendo = () => !!bozza && bozza.el.isConnected && !!bozza.el.value && !bozza.el.closest("main").hidden && Date.now() - bozza.quando < 10 * 60000;
+
+let inSfondo = false;
+async function loadAll(sfondo = false) {
+  // un ricaricamento chiesto da chi usa l'app ha la precedenza su quello automatico già in corso
+  inSfondo = loading ? inSfondo && sfondo === true : sfondo === true;
+  aggiornaGiorno();
   if (S.isParroco) return caricaParroco();
   if (loading) return loading;
   loading = (async () => {
@@ -333,7 +353,7 @@ async function loadAll() {
     if (c1r.data) S.c1 = c1r.data.map((r) => ({ ...r, ora: hm(r.ora), lordo: Number(r.lordo) || 0, iva: Number(r.iva) || 0, imponibile_iva: Number(r.imponibile_iva) || 0, righe: r.righe || [] }));
     if (so.data) S.sopralluoghi = so.data.map((r) => ({ ...r, ora: hm(r.ora), esigenze: r.esigenze || [] }));
     S.datiCaricati = true;
-    render();
+    if (inSfondo && staScrivendo()) renderTabs(); else render();
     // le email del SAS si leggono con il modulo a parte: lo carico la prima volta e ridisegno
     if (S.canWrite && (S.sasEmail.length || S.programmazione.length || S.richiesteFilm.length)) {
       if (!sasMod) import(`./sas-email.js?v=${VERSIONE}`).then((m) => { sasMod = m; render(); elaboraEmailSas(); });
@@ -344,7 +364,7 @@ async function loadAll() {
 }
 
 let channel = null, reloadTimer = null;
-const scheduleReload = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(loadAll, 400); };
+const scheduleReload = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => loadAll(true), 400); };
 function startRealtime() {
   stopRealtime();
   channel = sb.channel("sala");
@@ -353,8 +373,8 @@ function startRealtime() {
 }
 function stopRealtime() { if (channel) { sb.removeChannel(channel); channel = null; } }
 // i volontari non ricevono gli aggiornamenti delle prenotazioni in tempo reale: ricarico quando tornano sulla pagina e ogni minuto
-document.addEventListener("visibilitychange", () => { if (!document.hidden && S.role) loadAll(); });
-setInterval(() => { if (!document.hidden && S.role) loadAll(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.role) loadAll(true); });
+setInterval(() => { if (!document.hidden && S.role) loadAll(true); }, 60000);
 
 async function run(promise, okMsg) {
   const { error } = await promise;
@@ -431,15 +451,15 @@ const isMine = (x) => x.uid && x.uid === S.me?.id;
 
 /* ---------- menu ---------- */
 function renderTabs() {
-  const nReq = S.canWrite ? S.requests.filter((r) => r.stato === "nuova").length : 0;
+  const nReq = S.canWrite ? richiesteNuove().length : 0;
   const badge = (n) => (n ? `<span class="badge">${n}</span>` : "");
   const cur = (on) => (on ? ' aria-current="page"' : "");
   let sub = null;
   $("#tabs").innerHTML = MENU.map((m) => {
-    if (!m.children) return canSee(m.k) ? `<a href="#${m.k}"${cur(S.view === m.k)}>${VIEWS[m.k].label}${m.k === "cinema" && !S.isParroco ? badge(filmsToFix()) : m.k === "sito" ? badge(sitoNuovi().length) : m.k === "stato" ? badge(problemiStato()) : ""}</a>` : "";
+    if (!m.children) return canSee(m.k) ? `<a href="#${m.k}"${cur(S.view === m.k)}>${VIEWS[m.k].label}</a>` : "";
     const kids = m.children.filter(canSee);
     if (!kids.length) return "";
-    const groupBadge = (ks) => (ks.includes("richieste") ? badge(nReq + schedeDaVerificare()) : "") + (ks.includes("cinema") && !S.isParroco ? badge(filmsToFix()) : "");
+    const groupBadge = (ks) => (ks.includes("richieste") ? badge(nReq + schedeDaVerificare()) : "") + (ks.includes("cinema") && !S.isParroco ? badge(filmsToFix()) : "") + badge((ks.includes("sito") ? sitoNuovi().length : 0) + (ks.includes("stato") ? problemiStato() : 0));
     if (kids.length === 1) return `<a href="#${kids[0]}"${cur(S.view === kids[0])}>${VIEWS[kids[0]].label}${groupBadge(kids)}</a>`;
     const inside = kids.includes(S.view) || (S.view === "evento" && kids.includes("prenotazioni"));
     if (inside) { sub = kids; S.lastSub = S.view === "evento" ? "prenotazioni" : S.view; }
@@ -450,7 +470,7 @@ function renderTabs() {
   const tabs = $("#tabs"), attiva = tabs.querySelector("[aria-current]");
   if (attiva && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = attiva.offsetLeft - (tabs.clientWidth - attiva.offsetWidth) / 2;
   $("#subtabs").hidden = !sub;
-  $("#subtabs").innerHTML = sub ? sub.map((k) => `<a href="#${k}"${cur(S.view === k)}>${SUB_LABELS[k] || VIEWS[k].label}${k === "richieste" ? badge(nReq) : k === "schede" ? badge(schedeDaVerificare()) : k === "cinema" ? badge(filmsToFix()) : ""}</a>`).join("") : "";
+  $("#subtabs").innerHTML = sub ? sub.map((k) => `<a href="#${k}"${cur(S.view === k)}>${SUB_LABELS[k] || VIEWS[k].label}${k === "richieste" ? badge(nReq) : k === "schede" ? badge(schedeDaVerificare()) : k === "cinema" ? badge(filmsToFix()) : k === "sito" ? badge(sitoNuovi().length) : k === "stato" ? badge(problemiStato()) : ""}</a>`).join("") : "";
 }
 
 /* ---------- avviso: script Google fermo ---------- */
@@ -468,8 +488,11 @@ function avvisiScript() {
     out.push(`Lo script Google dell'account della sala è fermo (rubrica letta ${daQuando(s.rubrica)}).`);
   return out;
 }
+const soloRubrica = (a) => a.includes("account della sala");
 function renderAvvisoScript() {
-  const el = $("#avviso-script"), avvisi = avvisiScript();
+  const el = $("#avviso-script");
+  // la rubrica ferma non blocca il lavoro: si dice in Rubrica, in Stato e tra le cose da fare, non in cima a ogni pagina
+  const avvisi = avvisiScript().filter((a) => S.view === "rubrica" || !soloRubrica(a));
   el.hidden = !avvisi.length || S.view === "stato";
   if (el.hidden) return;
   el.innerHTML = `<div><b>${avvisi.map(esc).join("<br>")}</b>
@@ -478,6 +501,10 @@ function renderAvvisoScript() {
 }
 
 /* ---------- render ---------- */
+// i riquadri aperti (con data-k) restano aperti quando la pagina si ridisegna
+const aperti = new Set();
+document.addEventListener("toggle", (e) => { const k = e.target.dataset && e.target.dataset.k; if (k && e.target.isConnected) aperti[e.target.open ? "add" : "delete"](k); }, true);
+const dett = (k) => `data-k="${esc(k)}"${aperti.has(k) ? " open" : ""}`;
 function render() {
   if (!S.role) return;
   renderTabs();
@@ -831,19 +858,21 @@ $("#invite-form").addEventListener("submit", async (e) => {
 });
 
 /* ---------- richieste da email ---------- */
+const richiesteNuove = () => S.requests.filter((r) => r.stato === "nuova" && sembraRichiesta(r));
 const REQ_FILTERS = [["nuove", "Da gestire", "nuova"], ["convertite", "Diventate prenotazioni", "convertita"], ["scartate", "Scartate", "scartata"]];
 function renderRequests() {
-  $("#req-filters").innerHTML = REQ_FILTERS.map(([k, l, st]) => `<button type="button" data-f="${k}" aria-pressed="${S.reqFilter === k}">${l}<span class="c">${S.requests.filter((r) => r.stato === st).length}</span></button>`).join("");
+  $("#req-filters").innerHTML = REQ_FILTERS.map(([k, l, st]) => `<button type="button" data-f="${k}" aria-pressed="${S.reqFilter === k}">${l}<span class="c">${st === "nuova" ? richiesteNuove().length : S.requests.filter((r) => r.stato === st).length}</span></button>`).join("");
   $("#req-filters").querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { S.reqFilter = b.dataset.f; renderRequests(); }));
   $("#req-sync").textContent = S.sync.email ? `Email controllate ${ago(S.sync.email)}` : "Le email arrivano qui quando lo script Google è attivo";
   const st = REQ_FILTERS.find((x) => x[0] === S.reqFilter)[2];
-  const list = S.requests.filter((r) => r.stato === st);
+  const tutte = S.requests.filter((r) => r.stato === st), list = st === "nuova" ? richiesteNuove() : tutte;
+  const altre = tutte.filter((r) => !list.includes(r));
   const el = $("#requests");
-  if (!list.length) {
+  if (!tutte.length) {
     el.innerHTML = `<div class="empty">${st === "nuova" ? "Nessuna nuova richiesta. Le email che chiedono la sala compaiono qui da sole." : "Nessuna richiesta in questo elenco."}</div>`;
     return;
   }
-  el.innerHTML = `<div class="blist">${list.map((r) => {
+  const cartella = (r) => {
     const quando = r.data_proposta ? `${fmtShort(r.data_proposta)}${r.ora_proposta ? " · ore " + hm(r.ora_proposta) : ""}` : "";
     const busy = r.data_proposta ? S.bookings.filter((b) => active(b) && b.data === r.data_proposta) : [];
     const linked = r.booking_id && S.bookings.find((b) => b.id === r.booking_id);
@@ -853,7 +882,7 @@ function renderRequests() {
       <div class="subj">${esc(r.oggetto || "(senza oggetto)")}</div>
       ${quando ? `<div><span class="pill ${busy.length ? "dapagare" : "saldato"}">Data trovata: ${esc(quando)}${busy.length ? " · già occupata" : " · sala libera"}</span>${busy.length ? ` <span class="hint">${busy.map((b) => esc(b.titolo)).join(", ")}</span>` : ""}</div>` : `<div class="hint">Nessuna data riconosciuta nel testo</div>`}
       <div class="snippet">${esc(r.testo.slice(0, 260))}${r.testo.length > 260 ? "…" : ""}</div>
-      ${r.testo.length > 260 ? `<details><summary>Leggi tutta l'email</summary><pre>${esc(r.testo)}</pre></details>` : ""}
+      ${r.testo.length > 260 ? `<details ${dett("email:" + r.id)}><summary>Leggi tutta l'email</summary><pre>${esc(r.testo)}</pre></details>` : ""}
       <div class="btns">
         ${r.stato === "nuova" ? `<button class="btn primary sm" type="button" data-conv="${esc(r.id)}">Crea prenotazione</button><button class="btn sm" type="button" data-sopr="${esc(r.id)}">Fissa sopralluogo</button><button class="btn sm" type="button" data-skip="${esc(r.id)}">Scarta</button>` : ""}
         ${r.stato === "scartata" ? `<button class="btn sm" type="button" data-back="${esc(r.id)}">Rimetti tra quelle da gestire</button>` : ""}
@@ -862,7 +891,14 @@ function renderRequests() {
         ${r.link ? `<a class="btn ghost sm" href="${esc(r.link)}" target="_blank" rel="noopener">Apri in Gmail</a>` : ""}
       </div>
     </article>`;
-  }).join("")}</div>`;
+  };
+  el.innerHTML = (list.length ? `<div class="blist">${list.map(cartella).join("")}</div>` : `<div class="empty">Nessuna richiesta di sala da gestire.</div>`) +
+    (altre.length ? `<details class="panel req-altre" ${dett("req-altre")}><summary><b>Probabilmente non sono richieste di sala (${altre.length})</b> <span class="hint">· circolari, newsletter e distributori di film</span></summary>
+      <div class="actions"><button class="btn sm" type="button" id="req-scarta-altre">Scarta tutte (${altre.length})</button><span class="hint">Restano in «Scartate»: si possono rimettere tra quelle da gestire.</span></div>
+      <div class="blist">${altre.map(cartella).join("")}</div></details>` : "");
+  const scartaAltre = $("#req-scarta-altre");
+  if (scartaAltre) scartaAltre.onclick = async () => { scartaAltre.disabled = true;
+    try { await run(sb.from("richieste").update({ stato: "scartata" }).in("id", altre.map((r) => r.id)).eq("stato", "nuova"), `${altre.length} email scartate`); } catch (e) { scartaAltre.disabled = false; toast(errText(e)); } };
   const setState = async (id, stato, msg) => { try { await run(sb.from("richieste").update({ stato }).eq("id", id), msg); } catch (e) { toast(errText(e)); } };
   el.querySelectorAll("[data-skip]").forEach((b) => (b.onclick = () => { b.disabled = true; setState(b.dataset.skip, "scartata", "Richiesta scartata"); }));
   el.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { b.disabled = true; setState(b.dataset.back, "nuova", "Richiesta rimessa tra quelle da gestire"); }));
@@ -3234,7 +3270,7 @@ function coseDaFareFilm() {
       // la fattura nella cartella Drive: se è già abbinata a una riga della prima nota il noleggio è registrato
       const fattura = (S.fatture || []).find((x) => normFilm(`${x.film} ${(x.voci || []).map((v) => v.film).join(" ")}`).includes(n.slice(0, 10)));
       const registrata = fattura && statoFatture().has(fattura);
-      if (!pagato && !registrata) out.push({ f, testo: fattura ? `Fattura del noleggio arrivata (${fattura.fornitore} n. ${fattura.numero}, ${money(fattura.totale)}): da registrare in prima nota` : "Il noleggio non risulta ancora in prima nota e la fattura non è nella cartella «FATTURE FILM»", entro: addDays(ultima.data, 30), azione: "", nuovo: false, prima: ultima.data });
+      if (!pagato && !registrata) out.push({ f, testo: fattura ? `Fattura del noleggio arrivata (${fattura.fornitore} n. ${fattura.numero}, ${money(fattura.totale)}): da registrare in prima nota` : "Il noleggio non risulta ancora in prima nota e la fattura non è nella cartella «FATTURE FILM»", entro: addDays(ultima.data, 30), azione: "", noleggio: true, nuovo: false, prima: ultima.data });
     }
   }
   return out.sort((a, b) => a.entro.localeCompare(b.entro));
@@ -3254,10 +3290,15 @@ function renderCoseFilm() {
     const x = lista[+b.dataset.todo];
     if (x.azione === "apri") { openFilm(x.f); return; }
     b.disabled = true;
-    const rec = x.azione === "richiesto" ? { acquisizione: "in_arrivo" } : { acquisizione: "disponibile", disponibile_il: TODAY };
-    try { await run(sb.from("films").update({ ...rec, aggiornato: new Date().toISOString() }).eq("id", x.f.id), x.azione === "richiesto" ? "Segnato: supporto richiesto" : "Segnato: supporto arrivato. Dove è stato messo? Scrivilo nel film."); }
-    catch (e) { b.disabled = false; toast(errText(e)); }
+    if (!(await segnaSupporto(x))) b.disabled = false;
   }));
+}
+// «richiesto» o «arrivato»: si segna dalla pagina Cinema e da La Sala oggi
+async function segnaSupporto(x) {
+  const rec = x.azione === "richiesto" ? { acquisizione: "in_arrivo" } : { acquisizione: "disponibile", disponibile_il: TODAY };
+  try { await run(sb.from("films").update({ ...rec, aggiornato: new Date().toISOString() }).eq("id", x.f.id), x.azione === "richiesto" ? "Segnato: supporto richiesto" : "Segnato: supporto arrivato. Dove è stato messo? Scrivilo nel film."); }
+  catch (e) { toast(errText(e)); return false; }
+  return true;
 }
 
 /* ---------- quanti volontari servono ---------- */
@@ -4670,7 +4711,10 @@ function coseDiOggi() {
   // film confermati dal SAS: pagamenti, supporti, restituzioni
   for (const g of filmConfermati()) for (const c of g.cose) if (c.entro <= tra(7) && g.ultima >= tra(-14)) add(c.entro < TODAY ? "ko" : "warn", `${c.testo} · «${g.titolo}» (${fmtShort(g.prima)})`, "#sas", { entro: c.entro, quando: quando(c.entro), fatto: () => segnaFattoFilm(g, c.k) });
   // film in programma: supporto, prova, sito
-  for (const x of coseDaFareFilm()) if (x.entro <= tra(7)) add(x.entro < TODAY ? "ko" : "warn", `${x.testo} · «${x.f.titolo}»`, "#cinema", { entro: x.entro, quando: quando(x.entro) });
+  for (const x of coseDaFareFilm()) if (x.entro <= tra(7)) add(x.entro < TODAY && !x.noleggio ? "ko" : "warn", `${x.testo} · «${x.f.titolo}»`, "#cinema", {
+    entro: x.entro, quando: quando(x.entro),
+    ...(x.noleggio ? { entro: undefined, gruppo: { k: "noleggio", testo: (n) => `${n} film già proiettati: il noleggio non è ancora in prima nota` } } : {}),
+    ...(["richiesto", "arrivato"].includes(x.azione) ? { fattoTesto: x.azione === "richiesto" ? "Richiesto" : "Arrivato", fatto: () => segnaSupporto(x) } : {}) });
   // richieste al SAS
   const bozze = S.richiesteFilm.filter((r) => r.stato === "bozza"), attesa = S.richiesteFilm.filter((r) => r.stato === "inviata");
   const trovate = attesa.filter((r) => propostaSas(r));
@@ -4683,13 +4727,13 @@ function coseDiOggi() {
   const senzaTurni = S.bookings.filter((b) => b.stato === "confermata" && b.data >= TODAY && b.data <= tra(14) && !turni(b).length);
   if (senzaTurni.length) add("warn", `${senzaTurni.length} ${senzaTurni.length === 1 ? "evento confermato senza turni" : "eventi confermati senza turni"} nei prossimi 14 giorni`, "#turni");
   // affitti: richieste di sala, schede, SIAE, incassi
-  const nReq = S.requests.filter((r) => r.stato === "nuova").length;
-  if (nReq) add("warn", `${nReq} ${nReq === 1 ? "nuova richiesta" : "nuove richieste"} di sala da leggere`, "#richieste");
+  const nReq = richiesteNuove().length;
+  if (nReq) add("warn", `${nReq} ${nReq === 1 ? "nuova richiesta" : "nuove richieste"} di sala da leggere`, "#richieste", { subito: true });
   const daVer = schedeDaVerificare();
-  if (daVer) add("warn", `${daVer} ${daVer === 1 ? "scheda compilata" : "schede compilate"} da verificare e approvare`, "#schede");
-  righeSchede().filter((r) => r.urgente).forEach((r) => add("ko", `Manca la scheda di «${(r.b && r.b.titolo) || (r.s && r.s.titolo)}» (${fmtShort(r.data)})`, r.b ? "#evento/" + r.b.id : "#schede", { entro: r.data, quando: quando(r.data) }));
+  if (daVer) add("warn", `${daVer} ${daVer === 1 ? "scheda compilata" : "schede compilate"} da verificare e approvare`, "#schede", { subito: true });
+  righeSchede().filter((r) => r.urgente).forEach((r) => add("ko", `Manca la scheda di «${(r.b && r.b.titolo) || (r.s && r.s.titolo)}» (${fmtShort(r.data)})`, r.b ? "#evento/" + r.b.id : "#schede", { entro: r.data, quando: quando(r.data), gruppo: { k: "scheda", link: "#schede", testo: (n) => `Mancano le schede di richiesta di ${n} eventi` } }));
   S.schede.filter((s) => s.stato !== "non_serve" && siaeStato(s.dati, s) === "da_ricevere").forEach((s) => { const b = S.bookings.find((x) => x.id === s.booking_id), d = (b && b.data) || s.data_evento; if (d && d >= TODAY && d <= tra(10)) add("warn", `Permesso SIAE da ricevere per «${(b && b.titolo) || s.titolo}» (${fmtShort(d)})`, b ? "#evento/" + b.id : "#schede", { entro: d, quando: quando(d) }); });
-  S.bookings.filter((b) => b.stato === "confermata" && b.data < TODAY && b.data >= tra(-90) && residuo(b) > 0).forEach((b) => add("warn", `Da incassare ${money(residuo(b))} da ${b.referente || b.titolo} (${fmtShort(b.data)})`, "#evento/" + b.id));
+  S.bookings.filter((b) => b.stato === "confermata" && b.data < TODAY && b.data >= tra(-90) && residuo(b) > 0).forEach((b) => add("warn", `Da incassare ${money(residuo(b))} da ${b.referente || b.titolo} (${fmtShort(b.data)})`, "#evento/" + b.id, { gruppo: { k: "incasso", link: "#prenotazioni", testo: (n) => `${n} affitti ancora da incassare` } }));
   // scambi di turno: chi cerca un sostituto (finché nessuno lo prende, il turno resta suo)
   (S.cambi || []).forEach((c) => { const b = S.bookings.find((x) => x.id === c.booking_id), t = b && turni(b).find((x) => x.id === c.slot_id);
     if (b && t && b.data >= TODAY && S.signups.some((s) => s.bookingId === b.id && s.slotId === t.id && s.volontarioId === c.da_volontario))
@@ -4704,7 +4748,7 @@ function coseDiOggi() {
   if (S.isAdmin) { let ub = null; try { ub = localStorage.getItem("sala-ultimo-backup"); } catch (e) {}
     const gg = ub ? Math.floor((Date.now() - new Date(ub)) / 864e5) : null;
     if (gg == null || gg >= 30) add("info", gg == null ? "Da questo dispositivo non è mai stato scaricato un backup: Economia → Spese e tariffe → «Esporta tutto»" : `Ultimo backup scaricato ${gg} giorni fa: è ora di farne uno (Economia → Spese e tariffe → «Esporta tutto»)`, "#economia"); }
-  (S.socialDomande || []).filter((d) => !d.risposta).forEach((d) => add("warn", `Domanda dai social${d.titolo ? ` su «${d.titolo}»` : ""}${d.chi ? ` (${d.chi})` : ""}: «${d.testo}»`, "#sito"));
+  (S.socialDomande || []).filter((d) => !d.risposta).forEach((d) => add("warn", `Domanda dai social${d.titolo ? ` su «${d.titolo}»` : ""}${d.chi ? ` (${d.chi})` : ""}: «${d.testo}»`, "#sito", { subito: true }));
   (S.pulizieFatte || []).filter((f) => f.creato.slice(0, 10) >= tra(-3)).forEach((f) => add(f.note ? "warn" : "info", `Pulizie fatte da ${f.nome}${f.note ? `: «${f.note}»` : ""}`, "#volontari"));
   // volontari: compleanni di oggi e domani, attestati antincendio da rinnovare
   S.volontari.filter((v) => v.attivo).forEach((v) => {
@@ -4714,7 +4758,8 @@ function coseDiOggi() {
     if (ai === "scaduto" || ai === "scade") add(ai === "scaduto" ? "warn" : "info", `Attestato antincendio di ${v.nome} ${ai === "scaduto" ? "scaduto il" : "in scadenza il"} ${fmtShort(v.antincendio_scadenza)}: serve il corso di aggiornamento`, "#volontari");
   });
   // eventi del calendario cambiati nell'app: il Google Calendar è ancora diverso
-  S.bookings.filter((b) => b.data >= TODAY && diversoDalCalendario(b).length).forEach((b) => add("info", `«${b.titolo}» (${fmtShort(b.data)}) è stato cambiato nell'app: aggiorna anche il Google Calendar della sala (lì c'è ancora ${diversoDalCalendario(b).join(", ")})`, "#prenotazioni"));
+  S.bookings.filter((b) => b.data >= TODAY && diversoDalCalendario(b).length).forEach((b) => add("info", `«${b.titolo}» (${fmtShort(b.data)}) è stato cambiato nell'app: aggiorna anche il Google Calendar della sala (lì c'è ancora ${diversoDalCalendario(b).join(", ")})`, "#evento/" + b.id, { gruppo: { k: "calendario", link: "#prenotazioni", testo: (n) => `${n} eventi cambiati nell'app sono ancora diversi nel Google Calendar della sala` } }));
+  avvisiScript().filter(soloRubrica).forEach((a) => add("info", a, "#stato"));
   // sopralluoghi
   S.sopralluoghi.filter((x) => x.stato === "da_fare" && (x.data === TODAY || x.data === tra(1))).forEach((x) => add("info", `Sopralluogo ${x.data === TODAY ? "oggi" : "domani"} alle ${x.ora}: ${x.nome}${x.evento ? ` per «${x.evento}»` : ""}`, "#sopralluoghi"));
   // sito e conti
@@ -4739,17 +4784,23 @@ function renderOggi() {
   const persone = eventi.filter(e => !e.film_id).flatMap(e => turni(e).flatMap(t => signupsFor(e.id,t.id).map(s => ({...s,evento:e.titolo,turno:t.label,inizio:t.inizio,data:e.data}))));
   const prossimo = tutti.find(e => e.data > al);
   const incompleti = !S.datiCaricati || S.loadErr?.bookings || S.loadErr?.proiezioni;
+  // prima quello che serve adesso; il resto è chiuso in fondo (i volontari hanno poche voci: le vedono tutte)
+  const righe = raggruppaVoci(cose), { subito, dopo } = S.canWrite && righe.length > 5 ? dividi(righe, addDays(TODAY, 3)) : { subito: righe, dopo: [] };
+  const riga = (c) => { const i = cose.indexOf(c);
+    return `<div class="oggi-cosa liv-${c.liv}"><span class="pallino" aria-hidden="true"></span><div>${esc(c.testo)}${c.quando ? `<div class="hint">${esc(c.quando)}</div>` : ''}${c.voci ? `<details class="oggi-gruppo" ${dett("oggi:" + c.k)}><summary>Vedi quali</summary>${c.voci.map(v => `<a href="${v.link}">${esc(v.testo)}</a>`).join('')}</details>` : ''}</div><div class="az">${c.fatto ? `<button class="btn sm" type="button" data-fatto="${i}">${esc(c.fattoTesto || 'Fatto')}</button>` : ''}${c.azione ? `<button class="btn sm primary" type="button" data-azione="${i}">${esc(c.azione.label)}</button>` : ''}<a class="btn ghost sm" href="${c.link}">Apri</a></div></div>`; };
+  const daFare = !righe.length ? '<p class="hint">Nessun altro promemoria dai dati disponibili.</p>'
+    : `${subito.length ? `<div class="oggi-lista">${subito.map(riga).join('')}</div>` : '<p class="hint">Niente di urgente. ✓</p>'}${dopo.length ? `<details class="oggi-dopo" ${dett("oggi-dopo")}><summary>Quando hai tempo (${dopo.length})</summary><div class="oggi-lista">${dopo.map(riga).join('')}</div></details>` : ''}`;
   el.innerHTML = `<div class="toolbar sala-oggi-header"><div><span class="eyebrow">${esc(fmtDay(TODAY,{weekday:"long",day:"numeric",month:"long"}))}</span><h2>La Sala oggi</h2><p class="hint">${S.me.nome ? esc(S.me.nome.split(" ")[0]) + ', ecco' : 'Ecco'} cosa succede e cosa serve per aprire la Sala.</p></div><div class="actions"><a class="btn" href="#calendario">Calendario</a><a class="btn" href="#serata" id="oggi-serata">La serata</a><button class="btn" type="button" id="oggi-aggiorna">Aggiorna</button></div></div>
    <div class="seg sala-periodo" role="group" aria-label="Periodo della panoramica">${[["oggi","Oggi"],["domani","Domani"],["settimana","Prossimi 7 giorni"]].map(([k,l]) => `<button type="button" data-oggi-periodo="${k}" aria-pressed="${S.oggiPeriodo === k}">${l}</button>`).join('')}</div>
    ${incompleti ? `<p class="warn" role="status">${!S.datiCaricati ? 'Caricamento del programma…' : 'Programma non completamente disponibile. Riprova con Aggiorna: gli eventi mostrati potrebbero non essere aggiornati.'}</p>` : ''}
-   <div class="sala-numeri"><div><b>${incompleti ? '—' : eventi.length}</b><span>Eventi in programma</span></div><div><b>${S.loadErr?.signups || incompleti ? '—' : coperti + '/' + posti}</b><span>Posti coperti nei turni pianificati</span></div><div><b>${incompleti ? '—' : daPreparare}</b><span>Eventi con verifiche da completare</span></div></div>
+   ${!eventi.length && !incompleti ? '' : `<div class="sala-numeri"><div><b>${incompleti ? '—' : eventi.length}</b><span>Eventi in programma</span></div><div><b>${S.loadErr?.signups || incompleti ? '—' : coperti + '/' + posti}</b><span>Posti coperti nei turni pianificati</span></div><div><b>${incompleti ? '—' : daPreparare}</b><span>Eventi con verifiche da completare</span></div></div>`}
    <div class="sala-oggi-layout"><section aria-label="Eventi in sala">${date.length ? date.map(d => `<div class="sala-giorno"><h3>${esc(d === TODAY ? 'Oggi' : d === addDays(TODAY,1) ? 'Domani' : fmtShort(d))} <span class="hint">${esc(fmtShort(d))}</span></h3>${eventi.filter(e => e.data === d).map(e => preparazione.scheda(e)).join('')}</div>`).join('') : `<div class="panel empty">${incompleti ? 'In attesa del programma completo.' : 'Nessun evento in programma in questo periodo.'}${prossimo ? `<p>Prossimo appuntamento: ${esc(fmtShort(prossimo.data))} · ${esc(prossimo.film_id ? S.films.find(f => f.id === prossimo.film_id)?.titolo || 'Proiezione' : prossimo.titolo)}</p><a class="btn" href="${prossimo.film_id ? '#cinema' : '#evento/' + prossimo.id}">Apri prossimo evento</a>` : ''}</div>`}</section>
    <aside><section class="panel sala-turni"><div class="section-head"><h3>Chi c’è in Sala</h3><a href="#turni">Turni</a></div>${S.loadErr?.signups ? '<p class="warn">Iscrizioni non disponibili: impossibile verificare le persone di turno.</p>' : persone.length ? persone.map(p => `<div class="sala-persona"><b>${esc(p.nome)}</b><span>${esc(p.turno)} · ${esc(p.inizio)}</span><span class="hint">${esc(p.evento)}${S.oggiPeriodo === 'settimana' ? ' · ' + esc(fmtShort(p.data)) : ''}</span></div>`).join('') : '<p class="hint">Nessuna persona iscritta ai turni del periodo selezionato.</p>'}</section>
-   <section class="panel"><div class="section-head"><h3>Da fare</h3><span class="hint">${cose.length} promemoria</span></div>${cose.length ? `<div class="oggi-lista">${cose.map((c,i) => `<div class="oggi-cosa liv-${c.liv}"><span class="pallino" aria-hidden="true"></span><div>${esc(c.testo)}${c.quando ? `<div class="hint">${esc(c.quando)}</div>` : ''}</div><div class="az">${c.fatto ? `<button class="btn sm" type="button" data-fatto="${i}">Fatto</button>` : ''}${c.azione ? `<button class="btn sm primary" type="button" data-azione="${i}">${esc(c.azione.label)}</button>` : ''}<a class="btn ghost sm" href="${c.link}">Apri</a></div></div>`).join('')}</div>` : '<p class="hint">Nessun altro promemoria dai dati disponibili.</p>'}</section></aside></div>`;
+   <section class="panel"><div class="section-head"><h3>Da fare</h3></div>${daFare}</section></aside></div>`;
   el.querySelectorAll('[data-oggi-periodo]').forEach(b => b.onclick = () => { S.oggiPeriodo = b.dataset.oggiPeriodo; renderOggi(); });
   el.querySelector('#oggi-aggiorna').onclick = () => loadAll();
   el.querySelector('#oggi-serata').onclick = () => { S.serataData = dal; };
-  el.querySelectorAll('[data-fatto]').forEach(b => b.onclick = () => { b.disabled = true; cose[+b.dataset.fatto].fatto(); });
+  el.querySelectorAll('[data-fatto]').forEach(b => b.onclick = async () => { b.disabled = true; if ((await cose[+b.dataset.fatto].fatto()) === false) b.disabled = false; });
   el.querySelectorAll('[data-azione]').forEach(b => b.onclick = () => cose[+b.dataset.azione].azione.fn());
   preparazione.collega(el);
 }
