@@ -1,19 +1,19 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.107";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.107";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.107";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.108";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.108";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.108";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sembraRichiesta } from "./richieste.js?v=2026-11-01.107";
-import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.107";
-import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.107";
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.107";
-import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.107";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.107";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.107";
-import { schedaEvento } from "./evento.js?v=2026-11-01.107";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.108";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.108";
+import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.108";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.108";
+import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.108";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.108";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.108";
+import { schedaEvento } from "./evento.js?v=2026-11-01.108";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.107";
+const VERSIONE = "2026-11-01.108";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1529,7 +1529,6 @@ const fascia = (ora) => (ora < "18:00" ? "pomeriggio" : "sera");
 const giorno = (c) => parse(c.data).getDay();
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 const pct = (x) => Math.round(x * 100) + "%";
-const fill = (c) => c.spettatori / capienza(c);
 // colore della cella: un solo tono, più scuro = più pubblico
 const shade = (t) => `color-mix(in oklab, var(--accent) ${Math.round(12 + t * 78)}%, var(--surface))`;
 const inkOn = (t) => (t > 0.55 ? "var(--accent-ink)" : "var(--ink)");
@@ -1603,7 +1602,7 @@ function renderStats() {
 
   const spett = list.reduce((s, c) => s + c.spettatori, 0), lordo = list.reduce((s, c) => s + c.lordo, 0);
   const paganti = list.reduce((s, c) => s + c.paganti, 0), omaggi = list.reduce((s, c) => s + c.omaggi, 0);
-  const media = spett / list.length, riemp = mean(list.map(fill));
+  const media = spett / list.length;
   const prevMedia = prev.length ? mean(prev.map((c) => c.spettatori)) : null;
   const delta = prevMedia ? (media - prevMedia) / prevMedia : null;
 
@@ -1641,15 +1640,14 @@ function renderStats() {
   const insights = [
     best && `<div class="insight"><span class="k">Il momento migliore</span>Il <b>${GIORNI[best.g]} ${best.fa}</b> arrivano in media <b>${Math.round(best.avg)}</b> spettatori${media ? `, ${best.avg >= media * 1.15 ? `il ${pct(best.avg / media - 1)} in più` : "in linea con"} la media` : ""} (${best.cs.length} proiezioni).</div>`,
     pom.length && ser.length && `<div class="insight"><span class="k">Pomeriggio o sera</span>Di pomeriggio <b>${Math.round(mean(pom.map((c) => c.spettatori)))}</b> spettatori a proiezione, di sera <b>${Math.round(mean(ser.map((c) => c.spettatori)))}</b>.</div>`,
-    record && `<div class="insight"><span class="k">Record</span><b>${esc(record.titolo)}</b> il ${esc(fmtD(record))}: <b>${record.spettatori}</b> spettatori, sala piena al <b>${pct(fill(record))}</b>.</div>`,
+    record && `<div class="insight"><span class="k">Record</span><b>${esc(record.titolo)}</b> il ${esc(fmtD(record))}: <b>${record.spettatori}</b> spettatori.</div>`,
     topMedia && films.length > 1 && `<div class="insight"><span class="k">Il film che ha reso di più</span><b>${esc(topMedia.titolo)}</b> con <b>${Math.round(topMedia.media)}</b> spettatori a proiezione${topMedia.cs.length > 1 ? ` su ${topMedia.cs.length} proiezioni` : ""}.</div>`,
     delta !== null && `<div class="insight"><span class="k">Rispetto al periodo prima</span>Media a proiezione <b>${delta >= 0 ? "+" : "−"}${pct(Math.abs(delta))}</b>: da ${Math.round(prevMedia)} a ${Math.round(media)} spettatori.</div>`,
   ].filter(Boolean).slice(0, 4).join("");
 
   el.innerHTML = `
-    <section class="kpis" aria-label="In sintesi">
+    <section class="kpis tre" aria-label="In sintesi">
       <div class="kpi"><span class="eyebrow">Spettatori</span><b>${spett.toLocaleString("it-IT")}</b><small>${Math.round(media)} a proiezione</small></div>
-      <div class="kpi"><span class="eyebrow">Riempimento medio</span><b>${pct(riemp)}</b><small>della sala (${capienza(list[0])} posti)</small></div>
       <div class="kpi"><span class="eyebrow">Prezzo medio pagato</span><b>${money(paganti ? r2(lordo / paganti) : 0)}</b><small>${money(lordo)} da ${paganti} paganti</small></div>
       <div class="kpi"><span class="eyebrow">Omaggi</span><b>${pct(omaggi / (spett || 1))}</b><small>${omaggi} ingressi gratuiti</small></div>
     </section>
@@ -1658,8 +1656,8 @@ function renderStats() {
       ${prev.length ? `<div class="series-legend"><span><i class="sw" style="background:var(--accent)"></i>Periodo scelto</span><span><i class="sw" style="background:color-mix(in oklab, var(--accent) 35%, var(--surface))"></i>Anno prima</span></div>` : ""}
       <div class="chart-wrap" id="st-chart"></div></div>
     <div class="st-grid">
-      <div class="panel"><h2>Classifica dei film</h2><span class="hint">Spettatori totali · media a proiezione · riempimento</span>
-        <div class="hbars">${films.slice(0, 10).map((f) => `<div class="hbar"><span class="nm" title="${esc(f.titolo)}">${esc(f.titolo)}</span><span class="v">${f.sp} · ${Math.round(f.media)}/pr. · ${pct(mean(f.cs.map(fill)))}</span><div class="track"><div class="fill" style="width:${(f.sp / films[0].sp) * 100}%"></div></div></div>`).join("")}</div>
+      <div class="panel"><h2>Classifica dei film</h2><span class="hint">Spettatori totali · media a proiezione</span>
+        <div class="hbars">${films.slice(0, 10).map((f) => `<div class="hbar"><span class="nm" title="${esc(f.titolo)}">${esc(f.titolo)}</span><span class="v">${f.sp} · ${Math.round(f.media)}/pr.</span><div class="track"><div class="fill" style="width:${(f.sp / films[0].sp) * 100}%"></div></div></div>`).join("")}</div>
         ${films.length > 10 ? `<div class="hint" style="margin-top:8px">e altri ${films.length - 10} titoli</div>` : ""}</div>
       <div class="stack">
         <div class="panel"><h2>Quando viene il pubblico</h2><span class="hint">Spettatori medi per giorno e fascia oraria</span>
@@ -4376,12 +4374,12 @@ function renderRassegne(list) {
   const righe = [...per.entries()].map(([s, cs]) => {
     const mov = S.primaNota.filter((r) => r.settore === s && anni.has(r.anno));
     const marg = mov.length ? sommaE(mov) - sommaU(mov) : null;
-    return { s, n: cs.length, media: mean(cs.map((c) => c.spettatori)), riemp: mean(cs.map(fill)), marg, margPr: marg === null ? null : marg / cs.length };
+    return { s, n: cs.length, media: mean(cs.map((c) => c.spettatori)), marg, margPr: marg === null ? null : marg / cs.length };
   }).sort((a, b) => b.n - a.n);
   if (righe.length < 2) return "";
   return `<div class="panel" style="margin-top:14px"><h2>Le rassegne a confronto</h2><span class="hint">Dai C1 e dalla prima nota del periodo · margine = entrate meno uscite della rassegna</span>
-    <div class="tbl-wrap"><table><thead><tr><th>Rassegna</th><th class="n">Proiezioni</th><th class="n">Spettatori medi</th><th class="n">Riempimento</th><th class="n">Margine</th><th class="n">a proiezione</th></tr></thead><tbody>
-    ${righe.map((r) => `<tr><td>${esc(r.s)}</td><td class="n">${r.n}</td><td class="n">${Math.round(r.media)}</td><td class="n">${pct(r.riemp)}</td><td class="n ${r.marg < 0 ? "neg" : ""}">${r.marg === null ? "—" : money(Math.round(r.marg))}</td><td class="n ${r.margPr < 0 ? "neg" : ""}">${r.margPr === null ? "—" : money(Math.round(r.margPr))}</td></tr>`).join("")}
+    <div class="tbl-wrap"><table><thead><tr><th>Rassegna</th><th class="n">Proiezioni</th><th class="n">Spettatori medi</th><th class="n">Margine</th><th class="n">a proiezione</th></tr></thead><tbody>
+    ${righe.map((r) => `<tr><td>${esc(r.s)}</td><td class="n">${r.n}</td><td class="n">${Math.round(r.media)}</td><td class="n ${r.marg < 0 ? "neg" : ""}">${r.marg === null ? "—" : money(Math.round(r.marg))}</td><td class="n ${r.margPr < 0 ? "neg" : ""}">${r.margPr === null ? "—" : money(Math.round(r.margPr))}</td></tr>`).join("")}
     </tbody></table></div></div>`;
 }
 
