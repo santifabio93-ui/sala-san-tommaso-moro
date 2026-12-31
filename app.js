@@ -1,19 +1,19 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.106";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.106";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.106";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.107";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.107";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.107";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sembraRichiesta } from "./richieste.js?v=2026-11-01.106";
-import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.106";
-import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.106";
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.106";
-import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.106";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.106";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.106";
-import { schedaEvento } from "./evento.js?v=2026-11-01.106";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.107";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.107";
+import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.107";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.107";
+import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.107";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.107";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.107";
+import { schedaEvento } from "./evento.js?v=2026-11-01.107";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.106";
+const VERSIONE = "2026-11-01.107";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1464,6 +1464,8 @@ $("#film-form").addEventListener("submit", async (e) => {
 const normT = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
 const c1OfFilm = (f) => S.c1.filter((c) => c.film_id === f.id || (!c.film_id && normT(c.titolo) === normT(f.titolo)));
 const filmOfC1 = (c) => S.films.find((f) => f.id === c.film_id) || S.films.find((f) => normT(f.titolo) === normT(c.titolo));
+// cinema o altro spettacolo: lo dice il «Tipo evento» del C1 (01 Cinema, 45 Teatro Prosa, 49 Balletto…); se manca, la scheda del film
+const c1DiCinema = (c) => { if (c.tipo_evento) return /cinema|film|proiez/i.test(c.tipo_evento); const f = filmOfC1(c); return !f || isFilm(f); };
 // confronto tra i C1 e la Cassa di una stessa data (la cassa somma tutte le proiezioni della serata)
 function c1CheckDay(day) {
   const cs = S.c1.filter((c) => c.data === day), ks = S.cassa.filter((k) => k.data === day);
@@ -1533,18 +1535,18 @@ const shade = (t) => `color-mix(in oklab, var(--accent) ${Math.round(12 + t * 78
 const inkOn = (t) => (t > 0.55 ? "var(--accent-ink)" : "var(--ink)");
 
 function c1Periodo() {
-  const all = S.c1.filter((c) => c.spettatori > 0 || c.lordo > 0);
-  if (S.stPeriod === "tutto") return { list: all, prev: [], label: "da sempre" };
+  const validi = S.c1.filter((c) => c.spettatori > 0 || c.lordo > 0), all = validi.filter(c1DiCinema), altri = validi.filter((c) => !c1DiCinema(c));
+  if (S.stPeriod === "tutto") return { list: all, prev: [], esclusi: altri.length, label: "da sempre" };
   if (S.stPeriod === "12m") {
     const da = addDays(TODAY, -365), daPrev = addDays(TODAY, -730);
-    return { list: all.filter((c) => c.data > da && c.data <= TODAY), prev: all.filter((c) => c.data > daPrev && c.data <= da), label: "ultimi 12 mesi" };
+    return { list: all.filter((c) => c.data > da && c.data <= TODAY), prev: all.filter((c) => c.data > daPrev && c.data <= da), esclusi: altri.filter((c) => c.data > da && c.data <= TODAY).length, label: "ultimi 12 mesi" };
   }
   const y = String(S.stPeriod);
-  return { list: all.filter((c) => c.data.startsWith(y)), prev: all.filter((c) => c.data.startsWith(String(+y - 1))), label: y };
+  return { list: all.filter((c) => c.data.startsWith(y)), prev: all.filter((c) => c.data.startsWith(String(+y - 1))), esclusi: altri.filter((c) => c.data.startsWith(y)).length, label: y };
 }
 // stima per una proiezione futura: media dei C1 dello stesso film, poi dello stesso giorno e fascia, poi generale
 function stimaSpettatori(p) {
-  const passati = S.c1.filter((c) => c.data < TODAY && c.spettatori > 0);
+  const passati = S.c1.filter((c) => c.data < TODAY && c.spettatori > 0 && c1DiCinema(c));
   if (passati.length < 3) return null;
   const f = S.films.find((x) => x.id === p.film_id);
   const g = parse(p.data).getDay(), fa = fascia(p.ora);
@@ -1594,8 +1596,8 @@ function renderStats() {
   const opts = [["12m", "Ultimi 12 mesi"], ...years.map((y) => [String(y), String(y)]), ["tutto", "Tutto"]];
   $("#st-period").innerHTML = opts.map(([k, l]) => `<button type="button" data-p="${k}" aria-pressed="${String(S.stPeriod) === k}">${l}</button>`).join("");
   $("#st-period").querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { S.stPeriod = b.dataset.p; renderStats(); }));
-  const { list, prev, label } = c1Periodo();
-  $("#st-hint").textContent = `Calcolate dai C1 · ${list.length} proiezioni · ${label}`;
+  const { list, prev, esclusi, label } = c1Periodo();
+  $("#st-hint").textContent = `Solo cinema, dai C1 · ${list.length} proiezioni · ${label}${esclusi ? ` · ${esclusi === 1 ? "escluso 1 spettacolo" : `esclusi ${esclusi} spettacoli`} di altro tipo` : ""}`;
   const el = $("#st-body");
   if (list.length < 2) { el.innerHTML = `<div class="empty">Servono almeno due C1 nel periodo scelto. Le statistiche si riempiono da sole man mano che lo script legge i C1.</div>`; return; }
 
@@ -4267,7 +4269,7 @@ function collegaScorte(root) {
 
 /* ---------- conviene prendere questo film? ---------- */
 // proiezioni di cinema degli ultimi 12 mesi (le serate di danza, teatro e concerti hanno un altro pubblico)
-const c1Cinema = () => { const da = addDays(TODAY, -365); return S.c1.filter((c) => c.data >= da && c.data < TODAY && c.spettatori > 0 && (!c.tipo_evento || /cinema|film|proiez/i.test(c.tipo_evento))); };
+const c1Cinema = () => { const da = addDays(TODAY, -365); return S.c1.filter((c) => c.data >= da && c.data < TODAY && c.spettatori > 0 && c1DiCinema(c)); };
 const nettoPerSpettatore = (list) => { const sp = list.reduce((s, c) => s + c.spettatori, 0); return sp ? list.reduce((s, c) => s + (Number(c.imponibile_iva) || Number(c.lordo) / 1.1 || 0), 0) / sp : 0; };
 const quantile = (a, q) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); };
 // spettatori attesi in un giorno della settimana e fascia: media e forbice (un quarto delle serate sotto, un quarto sopra)
@@ -5001,7 +5003,7 @@ function datiResoconto(mese) {
   const persone = new Set(S.signups.filter((x) => conTurni.some((b) => b.id === x.bookingId)).map((x) => x.nome.toLowerCase()));
   // film del mese
   const perFilm = new Map();
-  c1.forEach((c) => { const k = normT(c.titolo); const f = perFilm.get(k) || { titolo: c.titolo, sp: 0, lordo: 0, n: 0 }; f.sp += c.spettatori; f.lordo += c.lordo; f.n++; perFilm.set(k, f); });
+  c1.filter(c1DiCinema).forEach((c) => { const k = normT(c.titolo); const f = perFilm.get(k) || { titolo: c.titolo, sp: 0, lordo: 0, n: 0 }; f.sp += c.spettatori; f.lordo += c.lordo; f.n++; perFilm.set(k, f); });
   const film = [...perFilm.values()].sort((a, b) => b.sp - a.sp);
   // conti dalla prima nota (solo amministratore)
   const pn = S.vedeConti ? S.primaNota.filter((r) => nel(r.data)) : [];
