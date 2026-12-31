@@ -439,7 +439,7 @@ il confronto compare anche nella sezione Cassa. Per controllare la lettura esegu
 
 Sotto le statistiche, **Consigli per la programmazione**: soglia di pareggio (spettatori che servono per coprire il
 noleggio medio), giorni e orari da ripensare o da sfruttare, film italiani o stranieri, omaggi; e **le rassegne a
-confronto** (proiezioni, spettatori medi, riempimento e margine dalla prima nota).
+confronto** (proiezioni, spettatori medi e margine dalla prima nota).
 
 ## Conviene prendere questo film?
 In Cinema (e in fondo alle Statistiche) «Conviene?» calcola, per un film nuovo (giorno, orario, numero di proiezioni)
@@ -449,8 +449,8 @@ forbice tra una serata scarsa e una buona), l'incasso netto, il noleggio secondo
 andare in pari e se conviene, con un po' di rischio o no.
 
 ## Statistiche
-In **Cinema → Statistiche** (amministratori e coordinatori), calcolate dai C1: spettatori, riempimento medio della sala
-(capienza letta dai C1), prezzo medio pagato e quota di omaggi; frasi di sintesi (momento migliore, pomeriggio o sera,
+In **Cinema → Statistiche** (amministratori e coordinatori), calcolate dai C1 (solo cinema): spettatori,
+prezzo medio pagato e quota di omaggi; frasi di sintesi (momento migliore, pomeriggio o sera,
 record, film che ha reso di più, confronto con il periodo precedente); spettatori mese per mese con l'anno prima;
 classifica dei film; mappa giorno × fascia oraria; tipi di biglietto. Nella Programmazione ogni film mostra una stima
 degli spettatori della prossima proiezione, ricavata dai C1 della stessa fascia e del film stesso.
