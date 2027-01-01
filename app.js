@@ -1,19 +1,20 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.108";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.108";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.108";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.109";
+import { creaMovimenti } from "./movimenti.js?v=2026-11-01.109";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.109";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.109";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sembraRichiesta } from "./richieste.js?v=2026-11-01.108";
-import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.108";
-import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.108";
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.108";
-import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.108";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.108";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.108";
-import { schedaEvento } from "./evento.js?v=2026-11-01.108";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.109";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.109";
+import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.109";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.109";
+import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.109";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.109";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.109";
+import { schedaEvento } from "./evento.js?v=2026-11-01.109";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.108";
+const VERSIONE = "2026-11-01.109";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -94,7 +95,7 @@ const S = {
   reqFilter: "nuove", fromRequest: null, cassa: [], editingCassa: null, canCassa: false,
   sopralluoghi: [], sopFilter: "prossimi", editingSop: null, sopFromRequest: null,
   films: [], proiezioni: [], filmFilter: "prossimi", editingFilm: null, draftPr: [],
-  c1: [], c1Year: new Date().getFullYear(), c1Mode: "serate", c1Open: null, stPeriod: "12m", primaNota: [], pnYear: new Date().getFullYear(), pnComp: "competenza", pnSett: "", pnQ: "", pnTutti: false, donatori: [], dnYear: new Date().getFullYear(), dnQ: "", editingDon: null, conv: { inizio: null, serate: 25, anni: 20 }, cmAnno: 0, volontari: [], catalogo: [], richiesteFilm: [], sasEmail: [], programmazione: [], schede: [], scFilter: "attive", editingScheda: null, sito: { stato: "mai", voci: [], pagine: 0, letto: null, err: "" }, sitoCfg: null, eventiInfo: {}, social: null, sitoNascosti: false, sitoSel: {},
+  c1: [], c1Year: new Date().getFullYear(), c1Mode: "serate", c1Open: null, stPeriod: "12m", primaNota: [], movimentiApp: [], pnYear: new Date().getFullYear(), pnComp: "competenza", pnSett: "", pnQ: "", pnTutti: false, donatori: [], dnYear: new Date().getFullYear(), dnQ: "", editingDon: null, conv: { inizio: null, serate: 25, anni: 20 }, cmAnno: 0, volontari: [], catalogo: [], richiesteFilm: [], sasEmail: [], programmazione: [], schede: [], scFilter: "attive", editingScheda: null, sito: { stato: "mai", voci: [], pagine: 0, letto: null, err: "" }, sitoCfg: null, eventiInfo: {}, social: null, sitoNascosti: false, sitoSel: {},
   view: "calendario", month: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   selected: TODAY, filter: "prossime", q: "", year: new Date().getFullYear(), showTable: false,
   editing: null, editingExp: null, draftTurni: [], shiftFilter: "prossimi", openSignup: null,
@@ -282,6 +283,10 @@ async function loadAll(sfondo = false) {
     const ff = S.isAdmin ? await sb.from("fatture_film").select("*").order("data") : { data: null };
     S.fatture = (ff.data || []).map((f) => ({ ...f, imponibile: Number(f.imponibile) || 0, iva: Number(f.iva) || 0, totale: Number(f.totale) || 0 }));
     S.loadErr2.fatture = ff.error && (ff.error.message || "errore");
+    // movimenti di prima nota inseriti nell'app (aggiornamento 49, solo amministratore)
+    const ma = S.isAdmin ? await sb.from("movimenti_app").select("*").order("data").limit(5000) : { data: null };
+    S.loadErr2.movimentiApp = ma.error && (ma.error.message || "errore");
+    if (ma.data) S.movimentiApp = ma.data.map((r) => ({ ...r, entrate: Number(r.entrate) || 0, uscite: Number(r.uscite) || 0 }));
     // informazioni degli eventi per chi cura i social (aggiornamento 33)
     const ei = S.staff ? await sb.from("eventi_info").select("*") : { data: null };
     S.loadErr2.eventiInfo = ei.error && ei.error.message;
@@ -1781,8 +1786,9 @@ function renderBilancio() {
   $("#pn-comp").querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { S.pnComp = b.dataset.c; renderBilancio(); }));
   // i dati economici vengono da SalaTommasoMoro.xlsx: se il nome è un altro, lo script Google è una versione vecchia
   const pnAltro = S.sync.primaNotaFile && !/salatommasomoro/i.test(String(S.sync.primaNotaFile).replace(/\s/g, ""));
-  $("#pn-hint").textContent = S.sync.primaNota ? `Dalla prima nota «${S.sync.primaNotaFile || ""}», letta ${ago(S.sync.primaNota)}. I dati si cambiano nel file Excel: l'app si aggiorna da sola.`
+  $("#pn-hint").textContent = S.sync.primaNota ? `Dalla prima nota «${S.sync.primaNotaFile || ""}», letta ${ago(S.sync.primaNota)}. Quando il file cambia l'app si aggiorna da sola; con «Registra movimento» si aggiunge una voce direttamente qui.`
     + (pnAltro ? " ATTENZIONE: i dati economici ora si prendono da «SalaTommasoMoro.xlsx» nella cartella «prima nota»: ricopia lo script Google (versione 2026-12-01.1)." : "") : "";
+  movimenti.disegna(S.pnYear);
   const el = $("#pn-body");
   const Y = String(S.pnYear);
   const all = S.primaNota.filter((r) => r.data.startsWith(Y));
@@ -1901,7 +1907,7 @@ function renderBilancio() {
       <div class="pn-filters"><select id="pn-sett" aria-label="Settore"><option value="">Tutti i settori</option>${settori.map((s) => `<option${s === S.pnSett ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>
         <input type="search" id="pn-q" placeholder="Cerca descrizione, controparte, evento…" value="${esc(S.pnQ)}" aria-label="Cerca nei movimenti"></div>
       <div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Settore · categoria</th><th class="n">Entrate</th><th class="n">Uscite</th></tr></thead><tbody>
-      ${movVis.map((r) => `<tr><td style="white-space:nowrap">${esc(parse(r.data).toLocaleDateString("it-IT", { day: "numeric", month: "short" }))}</td><td>${esc(r.descrizione || r.controparte)}${r.evento ? `<div class="hint">${esc(r.evento)}</div>` : ""}${/previst/i.test(r.tipo_movimento) ? ' <span class="pill acconto">Previsto</span>' : ""}${r.anno !== +r.data.slice(0, 4) ? ` <span class="pill annullata">comp. ${r.anno}</span>` : ""}</td><td>${esc(r.settore)}<div class="hint">${esc(r.categoria)}</div></td><td class="n">${r.entrate ? money(r.entrate) : ""}</td><td class="n">${r.uscite ? money(r.uscite) : ""}</td></tr>`).join("")}
+      ${movVis.map((r) => `<tr><td style="white-space:nowrap">${esc(parse(r.data).toLocaleDateString("it-IT", { day: "numeric", month: "short" }))}</td><td>${esc(r.descrizione || r.controparte)}${r.evento ? `<div class="hint">${esc(r.evento)}</div>` : ""}${r.movimento_app_id ? ' <span class="pill comune">dall\'app</span>' : ""}${/previst/i.test(r.tipo_movimento) ? ' <span class="pill acconto">Previsto</span>' : ""}${r.anno !== +r.data.slice(0, 4) ? ` <span class="pill annullata">comp. ${r.anno}</span>` : ""}</td><td>${esc(r.settore)}<div class="hint">${esc(r.categoria)}</div></td><td class="n">${r.entrate ? money(r.entrate) : ""}</td><td class="n">${r.uscite ? money(r.uscite) : ""}</td></tr>`).join("")}
       </tbody></table></div>
       ${movs.length > movVis.length ? `<button class="btn sm" type="button" id="pn-more" style="margin-top:10px">Mostra tutti i ${movs.length} movimenti</button>` : ""}</div>`;
   barChart($("#pn-chart"), mesi.map((x) => x.m), [
@@ -3012,6 +3018,8 @@ function openExpense(x) {
   dlgE.showModal();
 }
 $("#btn-exp").onclick = () => openExpense(null);
+const movimenti = creaMovimenti({ client: () => sb, getState: () => S, run, esc, money, fmtShort, oggi: () => TODAY, errText, eliminaArea: renderDeleteArea,
+  dopo: (r) => { S.pnYear = +r.data.slice(0, 4); render(); } });
 $("#expense-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const rec = { data: $("#e-data").value, categoria: $("#e-categoria").value, descrizione: $("#e-descrizione").value.trim(), importo: Number($("#e-importo").value) || 0 };
@@ -3057,7 +3065,7 @@ $("#btn-export").onclick = async () => {
   const stamp = TODAY;
   // tutto quello che l'app ha caricato: si può riaprire con qualsiasi programma (JSON) e serve per ripartire se si perde il database
   const tabelle = { prenotazioni: S.bookings, iscrizioni_turni: S.signups, spese: S.expenses, cassa: S.cassa, sopralluoghi: S.sopralluoghi, film: S.films, proiezioni: S.proiezioni,
-    c1: S.c1, prima_nota: S.primaNota, fatture_film: S.fatture, donatori: S.donatori, schede: S.schede, richieste_email: S.requests, volontari: (S.volontari || []).map(({ token, cf_impronta, badge, ...v }) => v),
+    c1: S.c1, prima_nota: S.primaNota, movimenti_app: S.movimentiApp, fatture_film: S.fatture, donatori: S.donatori, schede: S.schede, richieste_email: S.requests, volontari: (S.volontari || []).map(({ token, cf_impronta, badge, ...v }) => v),
     pulizie_fatte: S.pulizieFatte, scorte: S.scorte, conteggi: S.conteggi, turni_cambi: S.cambi, richieste_film: S.richiesteFilm, catalogo_sas: S.catalogo, programmazione_sas: S.programmazione,
     email_sas: S.sasEmail, rubrica: S.rubrica, rubrica_posta: S.rubricaMail, info_social: Object.values(S.eventiInfo || {}), domande_social: S.socialDomande, tariffe: S.tariffe, preventivo: S.preventivo,
     convenzione: S.conv, persone: S.profiles, gruppi: S.gruppi, gruppi_persone: S.gruppiPersone, organizzazione_sala: organizzazioneSala, preparazione_eventi: S.preparazione, proiezioni_escluse: proiezioniEscluse };
@@ -4865,6 +4873,7 @@ function aggiornamentiSql() {
     ["016_sas.sql", "Richieste al SAS", !manca(e2.sas) && k.has("sas_contatti")],
     ["017_sas_email.sql", "Email del SAS lette da sole", !manca(e2.sasEmail) && k.has("sync_sas")],
     ["020_modifiche_calendario.sql", "Eventi del calendario modificabili dall'app", S.bookings.length ? "fissato_app" in S.bookings[0] : undefined],
+    ["049_movimenti_app.sql", "Movimenti inseriti direttamente nell'app, accanto al file di Drive", S.isAdmin ? !e2.movimentiApp : undefined, "Un movimento presente in entrambi conta una volta sola"],
     ["048_battito.sql", "Battito dello script Google e registro degli aggiornamenti", chk.battito === undefined ? undefined : !!chk.battito, "Con questo l'app e il controllo di GitHub si accorgono se lo script si ferma"],
     ["047_viste_sola_lettura.sql", "Sicurezza: le viste dei volontari si possono solo leggere", undefined, "Importante: senza, un volontario può modificare le prenotazioni"],
     ["046_fatture_film.sql", "Fatture dei film lette dalla cartella Drive e confrontate con la prima nota", S.isAdmin ? !S.loadErr2?.fatture : undefined, "Poi ricopia lo script Google (2026-11-04.6) e aggiungi «+fatture» alla MODALITA"],
