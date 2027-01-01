@@ -1854,6 +1854,52 @@ class Regression(unittest.TestCase):
         self.prima_nota_ids.extend(r['id'] for r in rows)
         return rows
 
+    def economic_rows_for_report(self,income):
+        """Until 20 January the monthly report opens on last December: give that year the same result."""
+        today=date.today()
+        if today.month>1 or today.day>20:
+            return
+        year=today.year-1
+        rows=ok(api('/rest/v1/prima_nota','POST',[
+            {'anno':year,'data':f'{year}-12-15','entrate':income,'uscite':0,'descrizione':'Entrata riservata di prova'},
+            {'anno':year,'data':f'{year}-12-15','entrate':0,'uscite':1000,'descrizione':'Costo riservato di prova'}],service=True))
+        self.prima_nota_ids.extend(r['id'] for r in rows)
+
+    def test_app_movements_survive_drive_sync_and_count_once(self):
+        year=date.today().year
+        tag='mov-'+uuid4().hex[:8]
+        token=ok(api('/rest/v1/sync_tokens?select=token&limit=1',service=True))[0]['token']
+        riga={'n':1,'data':f'{year}-01-10','cod_settore':4,'settore':'Costi struttura sala','uscite':31.17,'descrizione':'Solo nel file'}
+        push=lambda rows: ok(api('/rest/v1/rpc/sync_prima_nota_push','POST',{'p_token':token,'p_file':tag,'p_rows':rows}))
+        mine=lambda: ok(api('/rest/v1/movimenti_app?descrizione=eq.'+tag,service=True))
+        counted=lambda: len(ok(api('/rest/v1/prima_nota?descrizione=eq.'+tag,service=True)))
+        self.prima_nota_batches.append(tag)
+        try:
+            push([riga])
+            page=self.login()
+            page.goto('http://127.0.0.1:8765/#bilancio')
+            page.locator('#btn-movimento').click()
+            page.locator('#mv-data').fill(f'{year}-01-12')
+            page.locator('#mv-importo').fill('42,50')
+            page.locator('#mv-settore').select_option('4')
+            page.locator('#mv-categoria').select_option('U08')
+            page.locator('#mv-descrizione').fill(tag)
+            page.locator('#movimento-form [type=submit]').click()
+            expect(page.locator('#dlg-movimento')).not_to_be_visible()
+            expect(page.locator('#pn-app')).to_contain_text('contato')
+            self.assertEqual((len(mine()),counted()),(1,1))
+            # a new reading of the file keeps it; the same entry in the file is counted once
+            push([riga])
+            self.assertEqual((mine()[0]['nel_file'],counted()),(False,1))
+            push([riga,{**riga,'n':2,'uscite':42.5,'descrizione':'Enel dal file'}])
+            self.assertEqual((mine()[0]['nel_file'],counted()),(True,0))
+            page.reload()
+            expect(page.locator('#pn-app')).to_contain_text('già nel file')
+            for role in ('volontario','parroco'):
+                self.assertEqual(ok(api('/rest/v1/movimenti_app',token=self.users[role]['token'])),[])
+        finally:
+            ok(api('/rest/v1/movimenti_app?descrizione=eq.'+tag,'DELETE',service=True))
+
     def test_economic_traffic_light_rules(self):
         subprocess.run(['node',str(ROOT/'tests/test_semaforo_economico.mjs')],check=True,capture_output=True,text=True)
 
@@ -1875,7 +1921,9 @@ class Regression(unittest.TestCase):
         if os.environ.get('SALA_ECONOMIC_SCREENSHOT'):
             page.locator('#sipario').wait_for(state='detached',timeout=10000)
             card.screenshot(path=os.environ['SALA_ECONOMIC_SCREENSHOT'])
+        self.economic_rows_for_report(999.99)
         page.goto('http://127.0.0.1:8765/#resoconto')
+        page.reload()
         expect(page.locator('#reso-body [data-semaforo-economico]')).to_have_attribute('data-semaforo-economico','rosso')
         with page.expect_popup() as popup:
             page.locator('#reso-stampa').click()
@@ -1914,6 +1962,7 @@ class Regression(unittest.TestCase):
 
     def test_economic_traffic_light_parroco_only_monthly_totals(self):
         self.economic_rows()
+        self.economic_rows_for_report(1100)
         data=ok(api('/rest/v1/rpc/parroco_dati','POST',{},token=self.users['parroco']['token']))
         self.assertTrue(data['conti'])
         self.assertTrue(all(set(r)=={'anno','mese','entrate','uscite'} for r in data['conti']))

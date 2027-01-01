@@ -487,6 +487,15 @@ distributore, costo per spettatore; giorni di utilizzo e ricavo medio per affitt
 **conto economico riclassificato** a margine di contribuzione. Sono costi variabili le categorie U01, U02, U03, U05,
 U06, U07, U15 (legate agli spettacoli); le altre uscite sono costi fissi di struttura (`CAT_VARIABILI` in `app.js`).
 
+## Movimenti inseriti nell'app
+Esegui `supabase/049_movimenti_app.sql`. In **Economia → Bilancio** il pulsante «+ Registra movimento» aggiunge un'entrata o
+un'uscita senza passare dal file (solo amministratori). Il file di Drive continua a essere letto come prima: le due strade
+convivono. I movimenti dell'app stanno nella tabella `movimenti_app`, che la lettura del file non tocca; in `prima_nota` entra
+una copia di quelli che nel file non ci sono, così li contano anche resoconto, donazioni e totali del parroco. Se lo stesso
+movimento è anche nel file (stesso importo, stesso settore, data a non più di 5 giorni) conta una volta sola e nell'elenco
+«Inseriti nell'app» risulta «già nel file»; se sono davvero due movimenti diversi, si apre la riga e si spunta «conta tutti e
+due». Il confronto si rifà a ogni modifica e a ogni lettura del file.
+
 ## Fatture dei film
 Esegui `supabase/046_fatture_film.sql`. Con `+fatture` nella proprietà `MODALITA` lo script Google legge i PDF delle
 fatture elettroniche nelle cartelle Drive «FATTURE FILM …» (o in quelle indicate da `FATTURE_CARTELLA`): distributore,
