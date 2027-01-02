@@ -21,6 +21,7 @@ function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = fal
 const mostra = (html) => { $("#app").innerHTML = html; };
 
 let dati = null, stasera = [], badge = "", cambi = [];
+let calendario = null, vista = "turni", mese = "", scelto = ""; // il calendario della sala, in sola lettura (aggiornamento 50)
 let benvenuto = false; // appena ritrovato il link: si ricorda come salvarlo
 async function carica() {
   if (!token) { recupero(); return; }
@@ -38,6 +39,8 @@ async function carica() {
   // scambi di turno chiesti dai volontari (aggiornamento 32)
   const cb = await sb.rpc("turni_cambi_aperti", { p_token: token });
   cambi = cb.data || [];
+  const cl = await sb.rpc("turni_calendario", { p_token: token });
+  if (cl.data) calendario = cl.data;
   disegna();
 }
 
@@ -133,6 +136,38 @@ const tra = (d) => { const g = Math.round((new Date(d + "T12:00:00") - new Date(
 const giornoBreve = (d) => new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
 let filtro = "", conferma = null;
 
+/* ---------- il calendario della sala: si guarda e basta ---------- */
+const due = (n) => String(n).padStart(2, "0");
+const isoGiorno = (d) => `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`;
+const spostaMese = (m, n) => { const d = new Date(m + "-15T12:00:00"); d.setMonth(d.getMonth() + n); return isoGiorno(d).slice(0, 7); };
+function calendarioHTML() {
+  const oggi = isoGiorno(new Date());
+  if (!scelto) { scelto = oggi; mese = oggi.slice(0, 7); }
+  const delGiorno = (g) => calendario.eventi.filter((e) => e.data === g);
+  const quando = (e) => (e.giornata_intera ? "tutto il giorno" : `${e.inizio}–${e.fine}`);
+  const primo = new Date(mese + "-01T12:00:00"), inizio = new Date(primo); inizio.setDate(1 - ((primo.getDay() + 6) % 7));
+  let celle = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"].map((d) => `<div class="dow">${d}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(inizio); d.setDate(inizio.getDate() + i);
+    const g = isoGiorno(d), ev = delGiorno(g), fuori = g.slice(0, 7) !== mese;
+    if (i === 35 && fuori) break;
+    celle += `<button type="button" class="day${fuori ? " out" : ""}${g === oggi ? " today" : ""}${g === scelto ? " sel" : ""}" data-giorno="${g}" aria-pressed="${g === scelto}" aria-label="${esc(giorno(g))}, ${ev.length ? `${ev.length} ${ev.length === 1 ? "evento" : "eventi"}` : "libero"}"><span class="dnum">${d.getDate()}</span>
+      ${ev.slice(0, 2).map((e) => `<span class="chip ${e.stato}">${esc(e.titolo)}</span>`).join("")}${ev.length > 2 ? `<span class="more">+${ev.length - 2}</span>` : ""}${ev.length ? `<span class="dots">${ev.map((e) => `<i class="dot ${e.stato}"></i>`).join("")}</span>` : ""}</button>`;
+  }
+  const lista = delGiorno(scelto);
+  return `<section class="cal-sala"><div class="cal-head"><h2>${esc(primo.toLocaleDateString("it-IT", { month: "long", year: "numeric" }))}</h2>
+      <div class="cal-nav"><button class="btn sm" type="button" data-mese="-1" aria-label="Mese precedente"${mese <= calendario.dal.slice(0, 7) ? " disabled" : ""}>‹</button><button class="btn sm" type="button" data-mese="0">Oggi</button><button class="btn sm" type="button" data-mese="1" aria-label="Mese successivo"${mese >= calendario.al.slice(0, 7) ? " disabled" : ""}>›</button></div></div>
+    <div class="grid">${celle}</div>
+    <div class="legend"><span><i class="dot confermata"></i>Confermato</span><span><i class="dot opzione"></i>In opzione, da confermare</span></div>
+    <div class="giorno" aria-live="polite"><span class="eyebrow">${esc(giorno(scelto))}</span>
+      ${lista.length ? lista.map((e) => `<article class="evento"><header><div><div class="t">${esc(e.titolo)}</div><div class="hint">${esc(quando(e))}</div></div>${e.stato === "opzione" ? `<span class="pill opzione">Opzione</span>` : ""}</header></article>`).join("") : `<p class="hint">Nessun evento in calendario.</p>`}</div></section>`;
+}
+function collegaCalendario() {
+  document.querySelectorAll("[data-vista]").forEach((b) => (b.onclick = () => { vista = b.dataset.vista; conferma = null; disegna(); }));
+  document.querySelectorAll("[data-giorno]").forEach((b) => (b.onclick = () => { scelto = b.dataset.giorno; mese = scelto.slice(0, 7); disegna(); document.querySelector(`[data-giorno="${scelto}"]`)?.focus({ preventScroll: true }); }));
+  document.querySelectorAll("[data-mese]").forEach((b) => (b.onclick = () => { const n = +b.dataset.mese; if (n) { mese = spostaMese(mese, n); scelto = mese + "-01"; } else scelto = ""; disegna(); }));
+}
+
 function disegna() {
   const io = dati.nome, fasce = dati.fasce || [], mie = fasce.filter((f) => f.mio);
   const manca = (f) => Math.max(0, f.posti - f.presi);
@@ -165,11 +200,12 @@ function disegna() {
       <div class="ciao-az">
         ${stasera.length ? `<a class="pill-az" href="conta.html?t=${esc(token)}">🚪 Contapersone</a>` : ""}
         ${badge ? `<button class="pill-az" type="button" id="mio-badge">🪪 Badge</button>` : ""}
-        ${mie.length ? `<button class="pill-az" type="button" id="cal-tutti">📅 Calendario</button>` : ""}
+        ${mie.length ? `<button class="pill-az" type="button" id="cal-tutti">📲 Turni sul telefono</button>` : ""}
       </div>
     </section>
     ${salvaLink()}
-    ${mie.length ? `<section class="miei"><h3>I tuoi turni ${mie.length > 1 ? `<span class="hint">${mie.length} · scorri →</span>` : ""}</h3><div class="miei-fila">${mie.map((f) => { const k = fasce.indexOf(f), altri = f.nomi.filter((n) => n !== io);
+    ${calendario ? `<div class="filtri" role="group" aria-label="Cosa vedere"><button type="button" data-vista="turni" aria-pressed="${vista === "turni"}" class="${vista === "turni" ? "on" : ""}">Turni</button><button type="button" data-vista="calendario" aria-pressed="${vista === "calendario"}" class="${vista === "calendario" ? "on" : ""}">Calendario della Sala</button></div>` : ""}
+    ${calendario && vista === "calendario" ? calendarioHTML() : `${mie.length ? `<section class="miei"><h3>I tuoi turni ${mie.length > 1 ? `<span class="hint">${mie.length} · scorri →</span>` : ""}</h3><div class="miei-fila">${mie.map((f) => { const k = fasce.indexOf(f), altri = f.nomi.filter((n) => n !== io);
       return `<div class="mio"><div class="mio-q"><b>${esc(giornoBreve(f.data))}</b><span>${esc(tra(f.data))}</span></div>
         <div class="mio-c"><div class="t">${esc(f.titolo)}</div><div class="hint">${esc(f.fascia)}${f.nomi.indexOf(io) >= f.posti ? " (come aiuto)" : ""} · ${esc(f.inizio)}–${esc(f.fine)}${altri.length ? ` · con ${esc(altri.join(", "))}` : ""}</div>
           <div class="mio-az">${IOS ? `<button class="cal-link" type="button" data-cal="${k}">📅 Nel calendario</button>` : `<a class="cal-link" href="${esc(linkGoogle(f))}" target="_blank" rel="noopener">📅 Nel calendario</a>`}
@@ -190,7 +226,8 @@ function disegna() {
             <div class="f-s ${manca(f) ? "manca" : "ok"}">${manca(f) ? (manca(f) === 1 ? "manca 1 persona" : `mancano ${manca(f)} persone`) : `Completo ✓${f.presi > f.posti ? ` · +${f.presi - f.posti} di aiuto` : f.mio ? " · altri possono aggiungersi come aiuto" : " · puoi aggiungerti come aiuto"}`}</div></div>
           <div class="f-a">${azione(f)}</div></div>`).join("")}
       </article>`).join("")}</section>`).join("")
-      : `<div class="vuoto-t">${filtro === "servo" ? "In questo momento non servono persone: grazie! Tocca «Tutti» per vedere tutti i turni." : "Al momento non ci sono turni nei prossimi 30 giorni."}</div>`}`);
+      : `<div class="vuoto-t">${filtro === "servo" ? "In questo momento non servono persone: grazie! Tocca «Tutti» per vedere tutti i turni." : "Al momento non ci sono turni nei prossimi 30 giorni."}</div>`}`}`);
+  collegaCalendario();
   const ok = $("#salva-ok"); if (ok) ok.onclick = () => { try { localStorage.setItem(CHIAVE + "-home", "1"); } catch (e) {} benvenuto = false; $("#salva").remove(); };
   const cp = $("#copia-link"); if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(conCodice(token)); toast("Link copiato: incollalo dove vuoi tenerlo"); } catch (e) { prompt("Copia il tuo link:", conCodice(token)); } };
   const mb = $("#mio-badge"); if (mb) mb.onclick = mostraBadge;
