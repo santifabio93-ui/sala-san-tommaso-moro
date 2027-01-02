@@ -1858,8 +1858,8 @@ class Regression(unittest.TestCase):
         day=(date.today()+timedelta(days=3)).isoformat()
         rows=ok(api('/rest/v1/bookings','POST',[
             {'titolo':'Concerto corale (Rossi 340-1234567). Prenotazione telefonica del 02/10 (Bianchi)','data':day,'inizio':'17:00','fine':'19:00','stato':'confermata','referente':'Segreto','note':'Nota segreta'},
-            {'titolo':'Festa di Verdi','data':day,'inizio':'20:00','fine':'22:00','stato':'opzione','referente':'Segreto'},
-            {'titolo':'Evento annullato','data':day,'inizio':'09:00','fine':'10:00','stato':'annullata'}],service=True))
+            {'titolo':'Festa di Verdi','data':day,'inizio':'20:00','fine':'22:00','stato':'opzione','referente':'Segreto','note':''},
+            {'titolo':'Evento annullato','data':day,'inizio':'09:00','fine':'10:00','stato':'annullata','referente':'','note':''}],service=True))
         self.booking_ids.extend(r['id'] for r in rows)
         vol=ok(api('/rest/v1/volontari','POST',{'nome':'Prova Calendario'},service=True))[0]
         self.volunteer_ids.append(vol['id'])
