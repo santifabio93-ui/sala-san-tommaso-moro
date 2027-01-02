@@ -404,6 +404,12 @@ account vede le fasce confermate dei prossimi 30 giorni, chi c'è già e quanti 
 «Non ci sono più»: i nomi arrivano subito nei turni dell'app. Una fascia piena non accetta altri nomi; un link
 disattivato smette di funzionare. «Avviso per il gruppo» prepara il messaggio con le fasce ancora scoperte.
 
+**Calendario nel link dei volontari** (esegui `supabase/050_calendario_volontari.sql`): accanto ai turni c'è «Calendario della
+Sala», in sola lettura, da un mese fa a un anno avanti. Mostra data, orario e titolo degli eventi confermati; dal titolo il
+database toglie telefoni, email e quello che segue «Prenotazione telefonica». Delle date in opzione si vede solo che sono
+occupate. Prezzi, referenti e note non vengono mai mandati. Chi entra con un account da volontario ha il calendario
+dell'app, anche quello in sola lettura.
+
 Sempre in **Turni**, per oggi e i due giorni successivi, «Promemoria per chi è di turno» prepara il messaggio
 per il gruppo con eventi, fasce orarie, nomi e posti ancora scoperti.
 

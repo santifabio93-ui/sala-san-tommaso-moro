@@ -1,20 +1,20 @@
-import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.109";
-import { creaMovimenti } from "./movimenti.js?v=2026-11-01.109";
-import { creaPreparazione } from "./preparazione.js?v=2026-11-01.109";
-import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.109";
+import { situazioneEconomica, semaforoEconomicoHTML } from "./economia-semaforo.js?v=2026-11-01.110";
+import { creaMovimenti } from "./movimenti.js?v=2026-11-01.110";
+import { creaPreparazione } from "./preparazione.js?v=2026-11-01.110";
+import { riepilogoDanza, VERIFICHE_DANZA } from "./danza.js?v=2026-11-01.110";
 // © 2026 Fabio Santi, per la Sala San Tommaso Moro. Tutti i diritti riservati (vedi LICENSE).
-import { sembraRichiesta } from "./richieste.js?v=2026-11-01.109";
-import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.109";
-import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.109";
-import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.109";
-import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.109";
-import { creaGruppi } from "./gruppi.js?v=2026-11-01.109";
-import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.109";
-import { schedaEvento } from "./evento.js?v=2026-11-01.109";
+import { sembraRichiesta } from "./richieste.js?v=2026-11-01.110";
+import { raggruppa as raggruppaVoci, dividi } from "./promemoria.js?v=2026-11-01.110";
+import { filmDellEvento, NOME_CINEMA } from "./film-evento.js?v=2026-11-01.110";
+import { creaPreventivi } from "./preventivo-affitto.js?v=2026-11-01.110";
+import { creaDocumenti, datiDocumenti, ibanValido, CAMPI_NUMERO } from "./documenti.js?v=2026-11-01.110";
+import { creaGruppi } from "./gruppi.js?v=2026-11-01.110";
+import { creaEventiSala } from "./evento-sala.js?v=2026-11-01.110";
+import { schedaEvento } from "./evento.js?v=2026-11-01.110";
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm";
 
 // da aggiornare a ogni rilascio insieme ai «?v=» in index.html, così i browser scaricano subito la nuova versione
-const VERSIONE = "2026-11-01.109";
+const VERSIONE = "2026-11-01.110";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -4873,6 +4873,7 @@ function aggiornamentiSql() {
     ["016_sas.sql", "Richieste al SAS", !manca(e2.sas) && k.has("sas_contatti")],
     ["017_sas_email.sql", "Email del SAS lette da sole", !manca(e2.sasEmail) && k.has("sync_sas")],
     ["020_modifiche_calendario.sql", "Eventi del calendario modificabili dall'app", S.bookings.length ? "fissato_app" in S.bookings[0] : undefined],
+    ["050_calendario_volontari.sql", "Calendario della sala nel link dei volontari, in sola lettura", undefined, "Senza, nel link si vedono solo i turni"],
     ["049_movimenti_app.sql", "Movimenti inseriti direttamente nell'app, accanto al file di Drive", S.isAdmin ? !e2.movimentiApp : undefined, "Un movimento presente in entrambi conta una volta sola"],
     ["048_battito.sql", "Battito dello script Google e registro degli aggiornamenti", chk.battito === undefined ? undefined : !!chk.battito, "Con questo l'app e il controllo di GitHub si accorgono se lo script si ferma"],
     ["047_viste_sola_lettura.sql", "Sicurezza: le viste dei volontari si possono solo leggere", undefined, "Importante: senza, un volontario può modificare le prenotazioni"],

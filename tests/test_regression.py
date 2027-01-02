@@ -1854,6 +1854,31 @@ class Regression(unittest.TestCase):
         self.prima_nota_ids.extend(r['id'] for r in rows)
         return rows
 
+    def test_volunteer_link_shows_read_only_calendar_without_contacts(self):
+        day=(date.today()+timedelta(days=3)).isoformat()
+        rows=ok(api('/rest/v1/bookings','POST',[
+            {'titolo':'Concerto corale (Rossi 340-1234567). Prenotazione telefonica del 02/10 (Bianchi)','data':day,'inizio':'17:00','fine':'19:00','stato':'confermata','referente':'Segreto','note':'Nota segreta'},
+            {'titolo':'Festa di Verdi','data':day,'inizio':'20:00','fine':'22:00','stato':'opzione','referente':'Segreto'},
+            {'titolo':'Evento annullato','data':day,'inizio':'09:00','fine':'10:00','stato':'annullata'}],service=True))
+        self.booking_ids.extend(r['id'] for r in rows)
+        vol=ok(api('/rest/v1/volontari','POST',{'nome':'Prova Calendario'},service=True))[0]
+        self.volunteer_ids.append(vol['id'])
+        data=ok(api('/rest/v1/rpc/turni_calendario','POST',{'p_token':vol['token']}))
+        mine=[e for e in data['eventi'] if e['data']==day]
+        self.assertEqual([(e['titolo'],e['stato']) for e in mine],[('Concerto corale (Rossi)','confermata'),('Data in opzione','opzione')])
+        self.assertEqual(set(mine[0]),{'data','stato','titolo','giornata_intera','inizio','fine'})
+        self.assertIsNone(ok(api('/rest/v1/rpc/turni_calendario','POST',{'p_token':str(uuid4())})))
+        page=self.context.new_page()
+        page.goto('http://127.0.0.1:8765/modulo/turni.html?t='+vol['token'])
+        page.get_by_role('button',name='Calendario della Sala').click()
+        if day[:7]!=date.today().isoformat()[:7]:
+            page.get_by_role('button',name='Mese successivo').click()
+        page.locator(f'[data-giorno="{day}"]').click()
+        expect(page.locator('.cal-sala .evento')).to_have_count(2)
+        expect(page.locator('.cal-sala')).to_contain_text('Concerto corale')
+        expect(page.locator('#app')).not_to_contain_text('1234567')
+        expect(page.locator('#app')).not_to_contain_text('Verdi')
+
     def economic_rows_for_report(self,income):
         """Until 20 January the monthly report opens on last December: give that year the same result."""
         today=date.today()
